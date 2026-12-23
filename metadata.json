@@ -1,0 +1,6 @@
+{
+  "name": "MegaRead",
+  "description": "Academic digital textbook reader and mastery platform with zero-raster generative covers, server-rendered KaTeX mathematics, interactive simulations, RTL/LTR localization, offline packs, and gamified assessments.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

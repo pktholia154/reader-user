@@ -1,0 +1,92 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    // Public read-only published CMS artifacts
+    match /taxonomies/{langCode} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    match /books/{bookId} {
+      allow read: if resource.data.status == 'published' || resource.data.status == 'archived';
+      allow write: if false;
+
+      match /chapters/{paddedNum} {
+        allow read: if true;
+        allow write: if false;
+      }
+    }
+
+    match /redirects/{rdHash} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // Strictly deny Admin-only CMS collections from Reader clients
+    match /admins/{docId} { allow read, write: if false; }
+    match /slugs/{docId} { allow read, write: if false; }
+    match /auditLogs/{docId} { allow read, write: if false; }
+    match /promptTemplates/{docId} { allow read, write: if false; }
+
+    // Additive Reader Domain (Strictly Owner-Scoped)
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && request.resource.data.keys().hasOnly([
+          'displayName', 'alias', 'locale', 'themePref', 'dailyGoalMins',
+          'xp', 'streakCurrent', 'streakLongest', 'freezeTokens',
+          'optInLeaderboard', 'createdAt', 'updatedAt'
+        ]);
+      allow delete: if isOwner(uid);
+
+      match /progress/{bookId} {
+        allow read, write: if isOwner(uid);
+      }
+
+      match /chapterStates/{stateId} {
+        allow read, write: if isOwner(uid);
+      }
+
+      match /bookmarks/{bookmarkId} {
+        allow read, write: if isOwner(uid);
+      }
+
+      match /annotations/{annotationId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && request.resource.data.quoteText is string
+          && request.resource.data.quoteText.size() <= 600
+          && request.resource.data.noteMarkdown is string
+          && request.resource.data.noteMarkdown.size() <= 4000;
+        allow delete: if isOwner(uid);
+      }
+
+      match /mistakeBank/{itemId} {
+        allow read, write: if isOwner(uid);
+      }
+
+      match /achievements/{badgeId} {
+        allow read: if isOwner(uid);
+        allow write: if false;
+      }
+
+      match /entitlements/{entId} {
+        allow read: if isOwner(uid);
+        allow write: if false;
+      }
+    }
+
+    match /leaderboards/{weekKey}/cohorts/{cohortId} {
+      allow read: if true;
+      allow write: if false;
+    }
+  }
+}

@@ -1,0 +1,364 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+@import "tw-animate-css";
+
+/* ============================================================================
+ * MegaRead — Editorial-Minimal Design Tokens & WCAG 2.2 AA Defaults
+ * Headings: Plus Jakarta Sans | Body: DM Sans | Stats/Labels: JetBrains Mono
+ * ============================================================================ */
+
+:root {
+  /* Cool Slate Neutrals & Indigo Primary Accent (Light Mode) */
+  --mr-bg: #FFFFFF;
+  --mr-surface: #FFFFFF;
+  --mr-surface-subtle: #F8FAFC;
+  --mr-surface-hover: #F1F5F9;
+  --mr-surface-elevated: #FFFFFF;
+  --mr-surface-2: #F1F5F9;
+  --mr-hairline: #E2E8F0;
+  --mr-border: #E2E8F0;
+  --mr-grid: rgba(15, 23, 42, 0.08);
+
+  --mr-fg: #0F172A;
+  --mr-fg-secondary: #475569;
+  --mr-muted: #64748B;
+
+  /* Brand & Semantic Accents */
+  --mr-accent: #4338CA;
+  --mr-accent-hover: #3730A3;
+  --mr-accent-fg: #FFFFFF;
+  --mr-accent-soft: rgba(67, 56, 202, 0.08);
+  --mr-accent-border: rgba(67, 56, 202, 0.22);
+  --mr-accent-2: #0D9488;
+  --mr-success: #059669;
+  --mr-warn: #D97706;
+  --mr-danger: #E11D48;
+  --mr-focus-ring: #4338CA;
+
+  /* Typography */
+  --mr-font-display: var(--font-display), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --mr-font-sans: var(--font-sans), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --mr-font-mono: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Editorial Type Scale (Mobile → Desktop)
+   * Caption: 12px → 12.5px | Secondary: 14px → 15px | Body: 15px → 17px
+   * Card/Prompt: 15.5px → 17px | H3: 16.5px → 19px | H2: 18.5px → 22px | H1: 21px → 27px
+   */
+  --mr-text-xs: clamp(0.75rem, 0.74rem + 0.05vw, 0.78125rem);
+  --mr-text-sm: clamp(0.875rem, 0.85rem + 0.1vw, 0.9375rem);
+  --mr-text-base: clamp(0.9375rem, 0.89rem + 0.2vw, 1.0625rem);
+  --mr-text-card: clamp(0.96875rem, 0.93rem + 0.16vw, 1.0625rem);
+  --mr-text-lg: clamp(1.03125rem, 0.97rem + 0.25vw, 1.1875rem);
+  --mr-text-xl: clamp(1.15625rem, 1.07rem + 0.35vw, 1.375rem);
+  --mr-text-2xl: clamp(1.25rem, 1.14rem + 0.45vw, 1.5625rem);
+  --mr-text-3xl: clamp(1.3125rem, 1.18rem + 0.6vw, 1.6875rem);
+
+  /* Layout & Spacing Tokens (8–12px mobile padding, 20px desktop, 1152px max container) */
+  --mr-space-page-x: clamp(0.625rem, 2.2vw, 1.25rem);
+  --mr-topbar-h: 3rem;
+  --mr-bottombar-h: 3.75rem;
+  --mr-ease: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* Reader Defaults (<= 74ch measure, 17px default scaled -2px..+5px) */
+  --mr-reader-scale: 17px;
+  --mr-reader-measure: 68ch;
+}
+
+@media (min-width: 768px) {
+  :root {
+    --mr-topbar-h: 3.25rem;
+  }
+}
+
+:root[data-mr-theme="sepia"] {
+  --mr-bg: #F6F0E4;
+  --mr-surface: #FBF7EF;
+  --mr-surface-subtle: #EFE7D6;
+  --mr-surface-hover: #E5D9C3;
+  --mr-surface-elevated: #FDFAF3;
+  --mr-surface-2: #E9DEC9;
+  --mr-hairline: #DED1B8;
+  --mr-border: #D9CAAF;
+  --mr-grid: rgba(52, 40, 24, 0.1);
+  --mr-fg: #261F16;
+  --mr-fg-secondary: #433728;
+  --mr-muted: #5F503C;
+  --mr-accent: #4338CA;
+  --mr-accent-hover: #3730A3;
+  --mr-accent-fg: #FFFFFF;
+  --mr-accent-soft: rgba(67, 56, 202, 0.1);
+  --mr-accent-border: rgba(67, 56, 202, 0.24);
+}
+
+:root[data-mr-theme="dark"],
+:root.dark {
+  --mr-bg: #0B1120;
+  --mr-surface: #111827;
+  --mr-surface-subtle: #0F172A;
+  --mr-surface-hover: #1E293B;
+  --mr-surface-elevated: #111827;
+  --mr-surface-2: #1E293B;
+  --mr-hairline: #1E293B;
+  --mr-border: #1E293B;
+  --mr-grid: rgba(226, 232, 240, 0.09);
+  --mr-fg: #F8FAFC;
+  --mr-fg-secondary: #CBD5E1;
+  --mr-muted: #94A3B8;
+  --mr-accent: #818CF8;
+  --mr-accent-hover: #6366F1;
+  --mr-accent-fg: #0B1120;
+  --mr-accent-soft: rgba(129, 140, 248, 0.14);
+  --mr-accent-border: rgba(129, 140, 248, 0.3);
+  --mr-accent-2: #2DD4BF;
+  --mr-success: #34D399;
+  --mr-warn: #FBBF24;
+  --mr-danger: #FB7185;
+  --mr-focus-ring: #818CF8;
+}
+
+/* ============================================================================
+ * WCAG 2.2 AA SC 2.4.11 — Focus Not Obscured by Sticky Top & Bottom Bars
+ * ============================================================================ */
+html {
+  font-family: var(--mr-font-sans);
+  background-color: var(--mr-bg);
+  color: var(--mr-fg);
+  scroll-behavior: smooth;
+  scroll-padding-block-start: calc(var(--mr-topbar-h) + 3.5rem);
+  scroll-padding-block-end: calc(var(--mr-bottombar-h) + 1.5rem);
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+@media (min-width: 768px) {
+  html {
+    scroll-padding-block-end: 2rem;
+  }
+}
+
+body {
+  font-family: var(--mr-font-sans);
+  background-color: var(--mr-bg);
+  color: var(--mr-fg);
+  margin: 0;
+  min-height: 100svh;
+  overflow-x: clip;
+  line-height: 1.66;
+}
+
+.font-display {
+  font-family: var(--mr-font-display);
+}
+
+.font-sans {
+  font-family: var(--mr-font-sans);
+}
+
+.font-mono {
+  font-family: var(--mr-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Accessible focus-visible indicator across interactive controls */
+:focus-visible {
+  outline: 2.5px solid var(--mr-focus-ring);
+  outline-offset: 2px;
+}
+
+/* Skip link for keyboard navigation */
+.mr-skip-link {
+  position: fixed;
+  inset-block-start: -120px;
+  inset-inline-start: 1rem;
+  z-index: 100;
+  padding-block: 0.65rem;
+  padding-inline: 1.1rem;
+  border-radius: 9999px;
+  background: var(--mr-accent);
+  color: var(--mr-accent-fg);
+  font-weight: 600;
+  font-size: 0.875rem;
+  transition: inset-block-start 160ms var(--mr-ease);
+}
+
+.mr-skip-link:focus {
+  inset-block-start: 0.75rem;
+}
+
+/* Scrollbar suppression for clean horizontal tracks */
+.mr-no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.mr-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* ============================================================================
+ * Responsive Horizontal Carousel Track Sizing
+ * Mobile: 3.5 items | Tablet (768px+): 5.5 items | PC (1024px+): 7.5 items
+ * ============================================================================ */
+.mr-carousel-track {
+  display: flex;
+  gap: 0.5rem;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 0.25rem;
+  padding-block: 0.25rem 0.5rem;
+}
+
+.mr-carousel-item {
+  flex: 0 0 calc((100% - 1.5rem) / 3.5);
+  scroll-snap-align: start;
+}
+
+@media (min-width: 768px) {
+  .mr-carousel-track {
+    gap: 0.75rem;
+  }
+  .mr-carousel-item {
+    flex: 0 0 calc((100% - 3.75rem) / 5.5);
+  }
+}
+
+@media (min-width: 1024px) {
+  .mr-carousel-track {
+    gap: 0.875rem;
+  }
+  .mr-carousel-item {
+    flex: 0 0 calc((100% - 6.125rem) / 7.5);
+  }
+}
+
+/* ============================================================================
+ * App-Icon Style Book Monogram Tiles (Squircle + Subtle 3x3 Grid + Corner Orb)
+ * Container-query proportional lettering for crisp large monograms at any size
+ * ============================================================================ */
+.mr-monogram-tile {
+  container-type: inline-size;
+  border-radius: 4px;
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.14),
+    0 4px 10px -6px rgba(15, 23, 42, 0.24);
+}
+
+.mr-monogram-grid {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.14) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.14) 1px, transparent 1px);
+  background-size: 33.333% 33.333%;
+  background-position: -0.5px -0.5px;
+}
+
+.mr-monogram-letters {
+  font-size: 1.75rem;
+  font-size: clamp(0.95rem, 40cqi, 5rem);
+  line-height: 0.95;
+  letter-spacing: -0.03em;
+}
+
+.mr-monogram-fill .mr-monogram-letters {
+  font-size: 28px;
+}
+
+.mr-monogram-md .mr-monogram-letters {
+  font-size: 22px;
+}
+
+.mr-monogram-letters-solo {
+  font-size: 1.25rem;
+  font-size: clamp(0.95rem, 44cqi, 2.5rem);
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+.mr-monogram-icon {
+  width: 1.25rem;
+  height: 1.25rem;
+  width: clamp(0.75rem, 27cqi, 3.25rem);
+  height: clamp(0.75rem, 27cqi, 3.25rem);
+}
+
+/* 8 Vibrant Curated Gradients Anchored on Royal Indigo & Emerald Reference */
+.mr-monogram-0 {
+  background: linear-gradient(150deg, #533cf5 0%, #3d24dc 100%);
+  color: #ffffff;
+}
+.mr-monogram-1 {
+  background: linear-gradient(150deg, #0b9669 0%, #046c4e 100%);
+  color: #ffffff;
+}
+.mr-monogram-2 {
+  background: linear-gradient(150deg, #4b33ee 0%, #361fd0 100%);
+  color: #ffffff;
+}
+.mr-monogram-3 {
+  background: linear-gradient(150deg, #ea580c 0%, #c2410c 100%);
+  color: #ffffff;
+}
+.mr-monogram-4 {
+  background: linear-gradient(150deg, #e11d48 0%, #a51238 100%);
+  color: #ffffff;
+}
+.mr-monogram-5 {
+  background: linear-gradient(150deg, #0284c7 0%, #0369a1 100%);
+  color: #ffffff;
+}
+.mr-monogram-6 {
+  background: linear-gradient(150deg, #0a8e63 0%, #056949 100%);
+  color: #ffffff;
+}
+.mr-monogram-7 {
+  background: linear-gradient(150deg, #2563eb 0%, #1d4ed8 100%);
+  color: #ffffff;
+}
+
+/* ============================================================================
+ * Reader Prose — 100% Sans-Serif Reading Modes
+ * ============================================================================ */
+.mr-reader-prose {
+  max-width: var(--mr-reader-measure);
+  font-size: var(--mr-reader-scale);
+  line-height: 1.68;
+  font-family: var(--mr-font-sans);
+}
+
+.mr-reader-font-sans,
+.mr-reader-font-serif {
+  font-family: var(--mr-font-sans);
+}
+
+.mr-reader-font-serif {
+  letter-spacing: -0.01em;
+}
+
+.mr-reader-font-dyslexic {
+  font-family: var(--mr-font-sans);
+  letter-spacing: 0.035em;
+  word-spacing: 0.14em;
+  line-height: 1.9;
+}
+
+.mr-chrome-noselect {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Reduced Motion Accessibility */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

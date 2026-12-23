@@ -1,0 +1,229 @@
+1. Admin Backend ↔ Frontend Reader Synchronization Contract
+The Reader App consumes only published artifacts produced by the Admin CMS without duplicating content pipelines.
+Data Source (Existing Admin CMS)	Reader App Consumption Strategy	Caching & Freshness Contract
+Firestore /taxonomies/{langCode} (en, hi, ar, etc. with dir: 'ltr' | 'rtl')	Server-fetched for navigation trees, locale hubs, category/subcategory pages, and <html lang dir>	revalidate = false + unstable_cache tagged taxonomy, taxonomy:{lang}
+Firestore /books/{bookId} (status == 'published', canonicalPath: /books/{slug}, stats, manifestVersion, manifestPath)	Server-fetched via strict DTO whitelisting for Home, Explore, Category/Subcategory hubs, and Book Details. status == 'archived' triggers HTTP 410 Gone	Tagged books, book:{slug}, cat:{lang}:{categorySlug}, sub:{lang}:{subcategorySlug}
+Firestore /books/{bookId}/chapters/{paddedNum} (001..999, canonicalPath: /books/{bookSlug}/{paddedNum}-{chapterSlug}, blobPath, contentHash, features[])	Server-fetched for TOC metadata, canonical slug validation, SEO <head>, and blob resolution	Tagged book:{slug}:chapters, chapter:{bookSlug}:{paddedNum}
+Firestore /redirects/{rd_hash} (fromPath → toPath, code: 301)	Edge/Middleware O(1) lookup (using the exact hashRedirectPath() FNV/Murmur hash from src/schema/book.zod.ts) for single-hop 301 redirects on renamed published slugs	Edge KV / in-memory LRU cache (s-maxage=3600, invalidated via webhook)
+Storage /cdn/v1/books/{bookId}/manifest-v{N}.json (Gzipped BookManifest)	Single-fetch TOC & chapter pointer bundle for SSR Book pages and 1-tap Mobile Offline Book Packs	Immutable (max-age=31536000, immutable)
+Storage /cdn/v1/chapters/{bookId}/ch-{paddedNum}-v{V}.json (Gzipped CanonicalChapterPayload v2)	Server-fetched & decoded in SSR for Section 1 (blocks[]) + Section 2 (questions[] ≥10 MCQs); cached locally on device for offline reading	Immutable (max-age=31536000, immutable)
+Storage /cdn/v1/sitemaps/*.xml	Proxied/merged into Next.js sitemap-index.xml and sharded books-*.xml, chapters-*.xml, taxonomies-*.xml	s-maxage=3600, stale-while-revalidate=86400
+Admin-Only Collections (/admins, /slugs, /auditLogs, /promptTemplates)	Strictly unreachable from Reader App (denied in firestore.rules and excluded from server DTOs)	Never queried
+Admin → Reader Publish Webhook & Pre-Warming Bridge
+Add a single signed webhook (HMAC-SHA256 via REVALIDATE_WEBHOOK_SECRET) triggered when Admin publishes/updates a book, chapter, taxonomy, or redirect:
+POST /api/internal/revalidate validates signature + payload ({ event, bookSlug, chapterPath, lang, categorySlug, subcategorySlug, redirectFrom }).
+Calls Next.js revalidateTag(...) and revalidatePath(...) for affected pages and sitemaps.
+Purges CDN surrogate keys (book:{slug}, taxonomy:{lang}).
+Proactive Pre-Warmer: Immediately issues internal GET requests (with bot-neutral UA, cookie-free) to the newly published/updated canonical URLs so edge caches are HOT before Googlebot/Bingbot arrive, plus submits changed URLs to IndexNow.
+2. Unified Monorepo & Dual-Target Build Architecture (Web + Capacitor)
+A single TypeScript workspace compiles cleanly to two isolated build targets sharing 100% of schemas, tokens, renderers, and business rules.
+Text
+mega-read-frontend/
+├── packages/
+│   ├── contract/               # Shared Zod schemas, BookRecord, ChapterRecord, MicroBlock v2,
+│   │                           # mathPlotEval.ts, visualTheme.ts (--mr-*), hashRedirectPath()
+│   ├── ui/                     # Zero-runtime Tailwind v4 stateless atomic library:
+│   │   ├── tokens/             # CSS custom properties (--mr-*, typography, spacing, motion)
+│   │   ├── atoms/              # Button, Badge, Typography, SquareBookCoverSVG, MathInline
+│   │   ├── molecules/          # BookCard, ChapterRow, StreakPill, MasteryRing, QuizOption
+│   │   ├── organisms/          # MicroBlockRenderer, SummativeQuizEngine, ReaderToolbar,
+│   │   │                       # TocDrawer, NavShell (data-nosnippet chrome only)
+│   │   └── templates/          # CatalogLayout, BookDetailLayout, ReaderLayout, DashboardLayout
+│   ├── core/                   # Typed /api/v1/* client, gamification calculators, offline queue,
+│   │                           # platform adapter interfaces (Auth, Billing, Storage, Haptics)
+│   └── native-adapters/        # Lazy-loaded Capacitor adapters (zero import in web/crawler bundles)
+├── apps/
+│   ├── web/                    # Next.js 15+ App Router (SSR/ISR + API Routes + Edge Middleware)
+│   │   ├── app/
+│   │   │   ├── (public)/       # 100% SSR/ISR cookie-free indexable routes
+│   │   │   ├── (reader-app)/   # Auth-gated SaaS workspace (noindex: dashboard, bookmarks, account)
+│   │   │   ├── api/v1/         # Versioned Bearer & Path=/api cookie endpoints
+│   │   │   ├── _data/          # Partial client-router / interactive JSON (private, no-store)
+│   │   │   ├── .well-known/    # assetlinks.json & apple-app-site-association (200 OK JSON)
+│   │   │   ├── robots.ts       # Split crawler governance
+│   │   │   └── sitemap.ts      # Dynamic sharded sitemap index + taxonomy/book/chapter shards
+│   │   └── middleware.ts       # Canonical host/slash 301s, /redirects lookup, staging noindex, CSP nonce
+│   └── mobile/                 # Capacitor 6+ Static App Shell (Vite/Next static export -> dist/)
+│       ├── ios/                # SPM project + PrivacyInfo.xcprivacy + App Attest + StoreKit 2
+│       ├── android/            # AGP >= 8.5.1, NDK r28+ (16 KB ELF), R8 >= 25%, Play Billing/Integrity
+│       └── capacitor.config.ts # Locked origin: capacitor://localhost (iOS), https://localhost (Android)
+3. Complete Route, Page & URL Governance Map
+Every canonical public URL sits <= 3 clicks from / via server-rendered breadcrumbs, taxonomy hubs, pagination, and up to 6 cross-taxonomy related <a href> links.
+A. Public Crawl-First Routes (100% SSR/ISR, Cookie-Free, revalidate = false)
+Route Pattern	Purpose & Key Modules	Indexing & Schema (@graph)
+/	Academic Discovery Home: Answer-first value hero, subject gateways, featured textbooks (non-raster square covers), recently published chapters, language switcher (data-nosnippet), and a lazy client island ("Continue Reading") that activates only if local session hint exists	index, follow · Organization, WebSite (no retired Sitelinks Searchbox)
+/explore (and ?page=N)	Catalog Explorer: Server-rendered paginated grid (?page=2 self-canonical index, follow). Sort/filter/language/feature facets (math, html5, plot, mcq) are <button>-driven client state or noindex, follow—never crawlable parameter spider-traps	index, follow (clean/paginated); noindex, follow on filtered states · CollectionPage, BreadcrumbList
+/subjects	Global Subjects Directory: All languages + top-level categories with book counts and SEO summaries	index, follow · CollectionPage, BreadcrumbList
+/subjects/[lang]	Language Hub (/subjects/en, /subjects/hi, /subjects/ar with dir="rtl"): Reciprocal hreflang + x-default, categories & top books in that language	index, follow · CollectionPage, BreadcrumbList
+/subjects/[lang]/[categorySlug]	Category Hub: Answer-first subject intro (TaxonomyCategory.seoDesc), subcategory <a href> navigation cards, paginated published books	index, follow (or noindex, follow if 0 books) · CollectionPage, BreadcrumbList
+/subjects/[lang]/[categorySlug]/[subcategorySlug]	Subcategory Hub: Deep curriculum guide (TaxonomySubcategory.seoDesc), curated book list, related subcategories (max 6 links)	index, follow (or noindex, follow if 0 books) · CollectionPage, BreadcrumbList
+/authors/[authorSlug]	Author Profile Page: Author bio/stats + published books list	index, follow · ProfilePage, BreadcrumbList
+/books/[slug]	Book Details & Rich TOC Page: Non-raster 1:1 square generative cover, BookRecord metadata (author, language/dir, category/subcategory breadcrumbs, tags, totalWords, chapterCount, totalQuestions, estTotalMins), fullDescription, interactive feature inventory (KaTeX, Interactive HTML5, Function Plots, Vector Diagrams), complete server-rendered Table of Contents (BookManifest.chapters[] with per-chapter summary, read time, MCQ count, feature tags), "Start Reading" / "Save Offline Pack" CTA, and up to 6 cross-taxonomy related books	index, follow (HTTP 410 if archived, 404 if missing, 301 if in /redirects) · Book, BreadcrumbList
+/books/[slug]/[chapterSlug] (matches /books/{bookSlug}/{paddedNum}-{chapterSlug})	Rich Academic Chapter Reader: Full SSR Section 1 (blocks[] rendered to semantic HTML + server-rendered KaTeX + sanitized SVG) and Section 2 (questions[] interactive MCQ mastery check, gated preview markup via isAccessibleForFree: false + hasPart if Pro-tier gated), sticky reading progress rail, Light/Sepia/Dark switcher, typography controls, TOC drawer, inline highlights/bookmarks, Prev/Next chapter <a href> links	index, follow · Article / LearningResource, BreadcrumbList
+/pricing, /about, /privacy, /terms	SaaS Trust & Conversion Pages: Plan comparison (Free vs Scholar Pro vs Institutional), privacy compliance, self-serve deletion info	index, follow · WebPage, Offer (on /pricing)
+B. Auth-Gated Reader SaaS Workspace (noindex, nofollow, Lazy Client Bundles)
+Route	Capabilities
+/dashboard	Profile + Gamified Analytics Command Center: XP/Rank progress bar, active streak flame + freeze bank, "Resume Reading" deck, Subject Mastery Radar, Quiz Accuracy & Velocity charts (vector SVG), Daily/Weekly Quests, Mistake Bank review trigger, Recent Badges, and Weekly Study Heatmap
+/library/bookmarks	Saved books, chapter bookmarks, and custom study collections/shelves with instant client filter & offline sync
+/library/notes	Highlighted MicroBlock excerpts (bookId, chapterId, blockIndex), personal LaTeX-capable study notes, and export to Markdown/Print
+/library/review	Spaced-Repetition Mistake Bank & Flashcard Deck: Aggregates missed Section 2 MCQs + bookmarked flashcard/reveal MicroBlocks using SM-2 scheduling
+/library/offline	Offline Vault Manager: Download/update/purge full BookManifest + chapter blobs, storage quota telemetry, version diff badge (manifestVersion mismatch)
+/achievements	Full Badge Gallery (earned/locked progress bars), Level Tier Roadmap, Shareable Vector Completion Certificates, and Opt-in Academic Leagues
+/account	Reading defaults (theme, font scale, measure, dyslexia-friendly option, reduced motion), Subscription & Billing portal (Web Checkout vs StoreKit/Play Billing), Notification preferences, and Self-Serve Account Deletion
+/auth/signin	Passkey (WebAuthn), Google Sign-In, Sign in with Apple (mandatory on iOS when offering 3P sign-in), Email/Password — WCAG SC 3.3.8 paste/autofill compliant
+4. Zero-Raster Square (1:1) Generative Book Cover Engine
+Hard Rule: Zero raster thumbnails (jpg, png, webp, gif, base64 bitmaps) anywhere in the Reader UI DOM. Every book uses an attractive, editorial, deterministic 1:1 square Non-Raster Vector Cover (<SquareBookCover />).
+Architectural Design of <SquareBookCover />
+Deterministic Seeded PRNG (cyrb128 + sfc32): Seeded exclusively from ${book.slug}:${book.categorySlug}:${book.language} so every book has a unique, permanent visual identity across Web SSR, Mobile App Shell, Book Details, Catalog Cards, and Certificates with zero image requests and CLS = 0.
+Subject-Coded Vector Motif Library (Pure Inline SVG, < 2 KB, viewBox="0 0 400 400"):
+Physics & Mechanics: Phase-space vector fields, interference wave arcs, orbital ellipses, golden-ratio calipers.
+Computer Science / Engineering: Isometric node lattices, binary topology circuits, Voronoi cells, modular Bauhaus grids.
+Mathematics / Calculus: Parametric Lissajous curves, hyperbolic tessellations, coordinate axes with tangent envelopes.
+Chemistry / Biology / Sciences: Hexagonal molecular rings, botanical phyllotaxis spirals, contour strata.
+Humanities / Languages / General: Editorial Swiss typographic monograms, architectural arches, geometric woven patterns (automatically mirrored for dir="rtl" via CSS logical transforms).
+Editorial Cover Anatomy (Inside aspect-square container):
+Subtle duotone vector surface using --mr-* harmonic palette derived per categorySlug (auto-harmonizes across Light, Sepia, and Dark themes with guaranteed >= 4.5:1 contrast).
+Crisp typographic band displaying: Category eyebrow, Book Title (fluid clamp() with clean 3-line truncation), Author line, and a compact bottom metadata strip (CH {chapterCount} · {totalQuestions} MCQs · {language.toUpperCase()}).
+Subtle tactile hover/press micro-interaction (transform: translateY(-2px) on GPU compositor; zero box-shadow thrash).
+Reconciling Zero-Raster UI with Pillar 2 Social / Discover Meta Tags:
+In-app DOM: 100% non-raster <SquareBookCover /> SVG (0 raster <img> elements).
+Head Metadata Only (og:image, twitter:image, JSON-LD image): Serve edge-cached programmatic 1200x630 and 1200x1200 cards via a dedicated /api/og/book/[slug] route (rendering the exact same geometric cover grammar) strictly in <meta> tags and JSON-LD so Google Discover, Search rich snippets, and social unfurls satisfy >= 1200px max-image-preview:large guidelines without introducing a single raster thumbnail into the app UI.
+5. Rich Academic Reader Engine (MicroBlock v2 + 2-Section Architecture)
+The Reader directly upgrades the Admin CMS preview components (MicroBlockRenderer.tsx, ChapterLivePreview.tsx, RichTextMath.tsx, visualTheme.ts, mathPlotEval.ts) into a hybrid Server + Client Island architecture:
+A. Server-Rendered First-Byte Content (Section 1 — Zero Hydration Bloat)
+All static/textual MicroBlock kinds render 100% as Server Components directly into first-byte HTML (passing zero raw JSON blobs to client hydration):
+Typography & Semantics: h1 (single page <h1>), h2/h3 (auto-anchored with IDs for sticky TOC scroll-spy), p/para, lead, quote.
+Pedagogical Callouts: callout, note, def/definition, theorem, example, case_study, tip, exam_trap, warn/warning, activity — rendered with semantic <aside> / <figure> and CSS Logical borders (border-inline-start).
+Server-Side KaTeX (formula, math, inline $...$ / $$...$$): Executed on the server via katex.renderToString(tex, { trust: false, strict: false, throwOnError: false }) — zero KaTeX JS shipped to public web crawlers!
+Structured Blocks: ul/list, ol/olist/steps, leadin/oleadin, kv, table (responsive scroll container with logical alignment), timeline, flow, derivation, dialogue, compare, parallel, tree, quadrant, stats, code (server syntax highlighting + copy button island), diff.
+Server-Rendered Vector Visuals:
+svg: Server-sanitized (DOMPurify/isomorphic-dompurify) + adaptSvgForTheme() using --mr-* variables so theme switching requires zero JS re-parsing.
+chart, plot (via safe recursive-descent compilePlotExpression() — zero eval), geo (Euclidean & Geographic vector projections): Rendered as crisp server SVGs with interactive hover-tooltip islands loaded lazily on pointer/focus.
+B. Lazy-Loaded Interactive Client Islands (Loaded on Viewport Intersection or User Action)
+Study Widgets: flashcard, reveal, accordion (state persisted to local progress + spaced-repetition queue).
+Declarative Specialized Diagrams (mermaid, smiles, abc): SSR emits accessible <figure> with semantic summary/fallback; client island lazily hydrates crisp vector rendering (Mermaid SVG, SmilesDrawer SVG, ABCjs vector staff + Web Audio playback) only when that feature exists in chapter.features[].
+Sandboxed Interactive Simulations (html5): <iframe sandbox="allow-scripts" loading="lazy" srcDoc={buildThemedHtml5SrcDoc(...)} /> with zero-reload postMessage({ type: 'mr:theme', theme, tokens }) bridging Light/Sepia/Dark changes without resetting simulation state.
+Section 2 — Interactive Summative Assessment Engine (questions[], ≥10 MCQs):
+Two Modes: Practice Mode (instant step-by-step expBlocks reveal + KaTeX + audio/haptic tactile confirmation) and Exam Mastery Mode (timed, locked-in submission, full score breakdown, XP & badge award on completion).
+Server-Verified Scoring: Submitted answers hit POST /api/v1/attempts/submit where the server loads the chapter's canonical a indices (never trusting client-calculated XP) to compute score, award XP, update topic mastery, and log missed questions to the Mistake Bank.
+C. Tactile Reader Chrome & Ergonomics
+Auto-Hiding Reading HUD: Top bar (book/chapter breadcrumb, chapter progress bar, audio/focus toggle) and bottom dock (TOC drawer, Theme & Typography sheet, Bookmark/Highlight button, Section 1 ↔ Section 2 quick jump, Prev/Next chapter).
+Typography & Focus Controls: Light / Sepia / Dark (--mr-*), Font Family (Editorial Serif vs Humanist Sans vs OpenDyslexic-compatible), Font Scale (16px–24px), Line Height, Reading Measure (58ch–76ch), and Focus / Zen Mode (hides all chrome; restores on tap or Esc).
+Highlight & Margin Notes: Native text selection on prose triggers a floating accessible popover (Highlight color / Add Note / Copy Citation with canonical URL); user-select: none on UI chrome while prose remains 100% selectable.
+6. Academic Gamification Universe & Reader Dashboard
+Designed to drive deep comprehension and daily academic habit formation — practical, server-authoritative, and anti-cheat resilient.
+Core Gamification Loops
+Academic XP Economy (Server-Validated):
+Chapter Section 1 Completion: +50 XP (requires verified scroll checkpoints + minimum active reading dwell time proportional to estReadMins, preventing instant-scroll farming).
+Section 2 Summative Mastery: +10 XP per correct MCQ + Mastery Bonus (>= 80%: +40 XP; 100% Perfect: +75 XP first-clear bonus).
+Spaced-Repetition Mistake Clearance: +15 XP when a previously missed MCQ is answered correctly after ≥24h interval.
+Daily Streak Multiplier: 1.1x (3d) → 1.25x (7d) → 1.5x (30d+), capped to keep leaderboards fair.
+Scholar Rank & Level Ladder:
+Progressive XP curve (XP(L) = Math.round(150 * L^1.45)) across academic tiers: Initiate (L1–4) → Apprentice (L5–9) → Scholar (L10–19) → Fellow (L20–34) → Laureate (L35–49) → Polymath (L50+).
+Streaks & Freeze Protection:
+Daily goal customizable by user (10 min / 20 min / 45 min or 1 Chapter / 10 MCQs).
+Earned Streak Freeze tokens (earned at 7-day milestones; max 2 held) protect academic continuity during exam weeks without dark-pattern monetization.
+Subject & Topic Mastery Matrix:
+Aggregates MCQ accuracy & chapter completion per categoryId, subcategoryId, and question.topic (easy/medium/hard weighted).
+Visualized via pure SVG Mastery Rings, 7×12 Study Consistency Heatmap, and Weak-Topic Callouts linking straight into targeted review drills.
+Achievements, Tiered Badges & Weekly Quests:
+Badges (Bronze / Silver / Gold / Platinum): First Principles (first chapter), Flawless Logic (100% on ≥10 MCQ assessment), Polyglot Reader (read across ≥2 languages including RTL), Deep Diver (complete an entire Book), Interactive Explorer (complete chapters with plot/html5/svg features), Night Owl / Dawn Scholar, Mistake Crusher (clear 25 Mistake Bank items).
+Weekly Rotating Quests (3 active/week): e.g., "Complete 3 chapters in Classical Mechanics", "Score ≥80% on 2 Summative Assessments", "Clear 5 Mistake Bank items".
+Book Completion Certificates & Opt-In Academic Leagues:
+Completing 100% of a published book's chapters with ≥75% average assessment mastery unlocks a verifiable, print-ready Vector SVG Certificate (with book metadata, completion date, mastery score, and verification ID).
+Opt-In Weekly Cohort Leagues: Privacy-first (display alias only, off by default in privacy settings), grouping readers of similar weekly XP cadence into 30-person cohorts so competition stays motivating.
+7. Additive Firestore Schema & Security Rules (Reader Domain)
+Add these strictly user-scoped collections alongside the existing Admin CMS collections in firestore.rules (leaving all existing Admin collections untouched):
+Collection Path	Key Fields	Access & Integrity Rules
+/users/{uid}	displayName, alias, locale, themePref, dailyGoalMins, xp, level, rankTier, streakCurrent, streakLongest, streakLastDate, freezeTokens, optInLeaderboard, createdAt, updatedAt	User reads own doc; only server Admin SDK (/api/v1/*) mutates xp, level, rankTier, streak*, freezeTokens (prevents client XP spoofing). User can update profile preferences via strict field allowlist.
+/users/{uid}/progress/{bookId}	bookSlug, manifestVersionSeen, completedChapters[], chaptersReadCount, avgQuizScore, lastChapterId, lastScrollPct, updatedAt	User read-only or validated server writes via /api/v1/progress/sync (with UUIDv7 Idempotency-Key).
+/users/{uid}/chapterStates/{bookId}_{paddedNum}	bookId, chapterId, section1Completed, bestScore, attemptsCount, lastBlockId, readSeconds, completedAt, updatedAt	Server-validated writes via /api/v1/progress/* & /api/v1/attempts/submit.
+/users/{uid}/bookmarks/{bookmarkId}	type ('book'|'chapter'|'block'), bookId, bookSlug, chapterId?, blockId?, folder, title, createdAt	Owner read, write (schema + length + request.auth.uid == uid validated in rules, or synced through /api/v1/bookmarks).
+/users/{uid}/annotations/{annotationId}	bookId, chapterId, blockIndex, quoteText, noteMarkdown, colorToken, createdAt, updatedAt	Owner read, write with strict max length (quoteText <= 600, noteMarkdown <= 4000).
+/users/{uid}/mistakeBank/{bookId}_{paddedNum}_{qId}	bookId, chapterId, questionId, topic, diff, wrongCount, consecutiveCorrect, nextReviewAt, easeFactor, intervalDays	Server-managed SM-2 schedule updated on quiz/review submission.
+/users/{uid}/achievements/{badgeId}	badgeId, tier, progress, target, unlockedAt	Owner read; server-only write.
+/users/{uid}/entitlements/current	plan ('free'|'pro'|'institutional'), provider ('stripe'|'apple'|'google'), status, currentPeriodEnd, updatedAt	Owner read; server-only write (populated exclusively by verified Stripe webhooks, App Store Server Notifications v2, and Google Play RTDN).
+/leaderboards/{weekKey}/cohorts/{cohortId}	entries: [{ uidHash, alias, weeklyXp, level }]	Public/authenticated read (anonymized aliases only, zero PII); server-only write.
+8. Engineering Execution of the 10 Master Architectural Pillars
+Pillar 1: Deterministic First-Byte HTML & Answer-First DOM
+Two-Phase Server Resolution: In app/(public)/books/[slug]/page.tsx and [chapterSlug]/page.tsx, resolve book/chapter existence, status, and /redirects lookup before returning JSX or streaming headers. Missing records call notFound() (404); archived books invoke a route handler/middleware returning HTTP 410 Gone; renamed slugs trigger 301 Moved Permanently.
+capo.js <head> Ordering & CI AST Validation: Emit <meta charset="utf-8"> within first 1,024 bytes → viewport (viewport-fit=cover, interactive-widget=resizes-content) → <title> → preconnect/preload (max 2 variable .woff2 fonts) → critical CSS → description, robots, canonical, hreflang, OG/Twitter → \u003c-escaped JSON-LD <script type="application/ld+json"> last.
+Byte Budgets: CI enforces uncompressed HTTP headers + HTML < 400 KB and every individual uncompressed JS/CSS/JSON chunk < 500 KB. Pass only primitive props (bookId, chapterId, theme) to client islands—never serialize blocks[] into React hydration props.
+Speculation Rules: Inject <script type="speculationrules"> (eagerness: "moderate", where: { and: [{ href_matches: "/*" }, { not: { href_matches: "/api/*" } }, { not: { href_matches: "/_data/*" } }, { not: { href_matches: "/auth/*" } }, { not: { href_matches: "/account*" } }] }) for instant MPA book-to-chapter transitions.
+Pillar 2: Search Compliance, Edge Caching & Structured Discovery
+URL Governance: Enforce production HTTPS canonical origin via metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL!). Non-production hosts (*.run.app, preview/staging) automatically emit X-Robots-Tag: noindex, nofollow. Strip tracking params (?utm_*, ?gclid, ?fbclid) from canonicals and CDN cache keys; whitelist only ?page= in CDN cache keys.
+Poison-Free Edge Caching:
+Public HTML routes strip incoming Cookie headers at CDN edge and never emit Set-Cookie.
+Public response header: Cache-Control: public, max-age=60, s-maxage=3600, stale-while-revalidate=86400, stale-if-error=86400 + Vary: Accept-Encoding.
+Dynamic client payloads route strictly through /_data/* (Cache-Control: private, no-store).
+Retain hashed static bundles (/_next/static/*, max-age=31536000, immutable) across deploys for 14–30 days; exempt static asset paths from WAF bot rate-limiting.
+Verified JSON-LD & Sitemaps: Emit 1:1 visible-parity @graph (Organization, BreadcrumbList, Book, Article/LearningResource, ProfilePage, Offer). Strictly ban fabricated aggregate ratings and retired schemas (FAQPage, HowTo, Course Info, ClaimReview, PracticeProblem, SpecialAnnouncement, Sitelinks Searchbox). Publish sitemap-index.xml over sharded sitemaps (<= 5,000 URLs/shard, strict mutation <lastmod> from updatedAt).
+Bot Governance (robots.ts + WAF): Independently configure rules for Search Indexers (Googlebot, Bingbot: allow public catalog/books/chapters; disallow /api/, /_data/, /dashboard, /library/, /account), AI Citation/User Fetchers (OAI-SearchBot, PerplexityBot, Claude-User), and AI Training Crawlers (GPTBot, CCBot, Google-Extended).
+Pillar 3: Server-Boundary Security, Auth Isolation & CWV Discipline
+Cookie-Isolated Web Auth: Web session cookies are minted by POST /api/v1/auth/session (verifying Firebase ID token via Firebase Admin SDK) with Path=/api; HttpOnly; Secure; SameSite=Lax. Because Path=/api never matches /, /books/*, or /subjects/*, browsers send zero cookies on public HTML requests, guaranteeing 100% CDN edge cacheability even for logged-in subscribers.
+Strict Server DTO Whitelisting: Dedicated server mappers (toPublicBookDto, toPublicChapterDto) strip internal fields before rendering. Protected full-chapter payloads (if Pro-gated) unlock exclusively through authenticated /api/v1/chapters/{bookId}/{paddedNum} (private, no-store) or short-lived (<= 15m) signed Storage URLs supporting 206 Partial Content.
+Lazy Islands & CWV Targets: Zero Firebase Client SDK, Auth listeners, Billing SDKs, or Mermaid/ABC libraries in public route entry chunks. Target TTFB < 200ms, LCP <= 2.5s, INP <= 200ms, CLS = 0.
+Pillar 4: Single-Codebase Web & Capacitor Hybrid Engine
+Embedded Static App Shell (Mobile): apps/mobile compiles to local HTML/JS/CSS bundled inside the iOS/Android binary calling versioned https://megaread.app/api/v1/* via Authorization: Bearer <token> — never a thin remote WebView.
+Dynamic Native Guards & Origin Lock: Wrap all Capacitor plugins (@capacitor/haptics, @capacitor/preferences, @capacitor/filesystem, @capacitor-community/sqlite, @capacitor/browser, @capacitor/app) behind isNativePlatform() dynamic import() gates so Web/crawler bundles ship 0 KB of bridge code. Lock capacitor.config.ts origins (capacitor://localhost, https://localhost) on Day 1 and allowlist them strictly on Bearer-only /api/v1/* CORS routes.
+Deep Linking: Serve redirect-free 200 OK application/json at /.well-known/assetlinks.json and /.well-known/apple-app-site-association. Sanitize incoming Universal/App Link URLs against an explicit route-pattern allowlist (^/(books|subjects|authors)/[a-z0-9/-]+$) before internal routing.
+Eviction-Proof Offline Engine:
+Web: IndexedDB (idb) + navigator.storage.persist() + Service Worker cache for saved chapter blobs.
+Capacitor Native (bypasses iOS WKWebView 7-day eviction):
+Refresh tokens → iOS Keychain / Android EncryptedSharedPreferences (Keystore).
+Entitlements, reading progress, bookmarks, notes, and offline mutation outbox → Native SQLite (@capacitor-community/sqlite).
+Downloaded BookManifest & chapter JSON blobs → @capacitor/filesystem in Directory.Library (Library/NoCloud, isExcludedFromBackup = true).
+Deterministic Sync Queue: Every offline mutation (progress, bookmark, note, quiz attempt) carries a UUIDv7 Idempotency-Key and schemaVersion, replayed sequentially on reconnect with deterministic server conflict resolution (max-progress merge for reading state; last-write-wins timestamp with client-notice for notes).
+Pillar 5: Tokenized Design System, Stateless Atomic UI & WCAG 2.2 AA
+Zero-Runtime Tokens & Logical CSS: Extend Admin CMS's canonical --mr-* palette (src/schema/visualTheme.ts) into Tailwind v4 @theme tokens (--mr-bg, --mr-surface, --mr-surface-2, --mr-border, --mr-fg, --mr-muted, --mr-grid, --mr-accent, --mr-accent-2, --mr-warn, --mr-danger, plus fluid clamp() typography & spacing). Enforce CSS Logical Properties (ms-*, me-*, ps-*, pe-*, text-start, border-s-*) everywhere for seamless ltr (en, hi) and rtl (ar) parity.
+Fonts: Preload max 2 variable .woff2 fonts via next/font (e.g., Newsreader or Source Serif 4 variable for academic prose + Inter variable for UI, with tabular-nums for all scores, timers, and stats; system fallback stack for Devanagari/Arabic or on-demand subsetting).
+Stateless Atomic Discipline: packages/ui (atoms → molecules → organisms → templates) has zero imports of Firebase, Next.js router, stores, or auth. Apply data-nosnippet exclusively to shell-chrome organisms (nav drawers, cookie/consent notices, auth modals, locale switchers).
+WCAG 2.2 AA: Semantic landmarks (<header>, <nav>, <main>, <article>, <aside>, <footer>), >= 4.5:1 text & >= 3:1 UI contrast in all 3 themes, :focus-visible high-contrast rings, scroll-padding-block clearing sticky reader toolbars (SC 2.4.11), single-tap buttons mirroring every swipe/drawer gesture (SC 2.5.7), and paste/autofill/passkey auth (SC 3.3.8).
+Pillar 6: Native Ergonomics, Viewport Physics & Tactile Motion
+Safe Areas & Keyboard Sync: viewport-fit=cover + interactive-widget=resizes-content + padding-top: env(safe-area-inset-top) / padding-bottom: env(safe-area-inset-bottom) on bars and bottom sheets. Coordinate window.visualViewport + @capacitor/keyboard so notes editors and search inputs never get hidden behind soft keyboards.
+Coarse-Pointer Physics: Minimum 48x48px touch targets on all interactive controls, >= 16px input font sizes (prevents iOS WebView auto-zoom), touch-action: manipulation, overscroll-behavior-y: contain, -webkit-tap-highlight-color: transparent, and user-select: none / -webkit-touch-callout: none on shell chrome (prose remains selectable).
+Predictive Back & Tactile Motion: Wire Android OnBackInvokedCallback to close TOC drawer / theme sheet / quiz modal cleanly before delegating to root swipe-to-home. Animate strictly on GPU-composited transform and opacity (motion/react), paired with subtle native haptic taps (Haptics.impact(Light) on bookmark/MCQ selection, NotificationType.Success on mastery clear).
+Pillar 7: Universal Device & Cross-Browser Adaptability
+Intrinsic Fluid Grids: grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)) + CSS @container queries on book cards and dashboard widgets so layouts adapt across 320px phones, foldables, split-screen tablets, desktops, and ultra-wides without horizontal overflow.
+Viewport Unit Discipline: min-h-[100svh] for hero & scrollable sections (prevents mobile URL-bar CLS), h-[100dvh] strictly for scroll-locked modals/drawers/app shell, h-[100lvh] for fixed ambient backdrops.
+Cross-Engine Parity: Gate hover styles behind @media (hover: hover) and (pointer: fine) and use @supports fallbacks across Blink, WebKit, and Gecko.
+Pillar 8: Flash-Free Adaptive Theming & Sensory Cores
+Zero-FOIT Pre-Paint Theme Sync (< 600B): Inject a CSP-hashed synchronous inline <script> in <head> that reads localStorage.getItem('mr:theme') (fallback prefers-color-scheme), sets data-mr-theme="light|sepia|dark", updates document.documentElement.style.colorScheme, and syncs <meta name="theme-color"> before first paint — keeping HTML 100% cookie-free and CDN-cacheable.
+Native Shell Sync: On Capacitor boot, apply matching status/navigation bar style (@capacitor/status-bar / Edge-to-Edge SystemBars) and Splash Screen background color before calling SplashScreen.hide().
+Sensory Accessibility: Full token & animation support for prefers-reduced-motion: reduce, prefers-reduced-transparency: reduce, prefers-contrast: more, and forced-colors: active.
+Pillar 9: Store Compliance, Version Skew & Hybrid Security
+Platform-Isolated Monetization & Auth:
+Web: Stripe Checkout / Customer Portal + Firebase Web Auth (Google, Email/Password, WebAuthn Passkeys).
+iOS/Android: StoreKit 2 / Google Play Billing (RevenueCat or direct native plugin) + native Credential Manager (mandatory Sign in with Apple on iOS alongside Google Sign-In). Verified receipts sync server-side to /users/{uid}/entitlements/current.
+Minimum Native Value & Account Deletion: Offline Vault, Native Haptics, Biometric App Lock (optional), Local Study Reminder Notifications, Native Share Sheet, and self-serve Delete Account flow in both Web /account and Native Settings.
+Store Build Standards: iOS via Swift Package Manager (SPM) with complete PrivacyInfo.xcprivacy (NSPrivacyTracking = false); Android with AGP >= 8.5.1, NDK r28+, 16 KB ELF page-aligned .so binaries, and R8 shrinking/obfuscation (>= 25% DEX reduction).
+Version Skew & Compat Handshake: Strictly additive /api/v1/* DTOs with lenient Zod parsing (.passthrough() on read DTOs). Edge-cached GET /api/v1/system/compat reading X-Platform + X-App-Version returns { minSupportedVersion, latestVersion, mode: 'ok' | 'soft_nudge' | 'force_update' }. Any OTA web-asset patcher requires cryptographic signature verification and automatic crash-rollback.
+Dual CSP & Containment:
+Web: Per-request nonced/hashed HTTP CSP (script-src 'strict-dynamic' 'nonce-...', object-src 'none', frame-ancestors 'none', base-uri 'self') + Trusted Types policy for DOMPurify/KaTeX sinks.
+Capacitor Shell: Build-injected <meta http-equiv="Content-Security-Policy"> locking connect-src strictly to https://megaread.app and storage CDN; server.allowNavigation left empty (external links open exclusively via @capacitor/browser).
+Abuse Defense: App Attest (iOS) / Play Integrity (Android) + Turnstile/reCAPTCHA Enterprise on mutating /api/v1/* endpoints.
+Pillar 10: Localization, Media Pipeline, FinOps & Observability
+Crawl-Safe i18n: Zero Geo-IP or Accept-Language auto-redirects on public routes. Deterministic locale paths (/subjects/en/..., /subjects/hi/..., /subjects/ar/...) wired with reciprocal hreflang + x-default and data-nosnippet language switchers.
+Zero-Raster Media Pipeline: Pure inline SVG book covers + server-sanitized MicroBlock SVGs (no external raster hotlinks). Dedicated edge-cached OG image generator solely for social/Discover <meta> tags.
+FinOps Guardrails: Serverless compute configured with minInstances: 1 (eliminating cold starts for bots/users) plus hard maxInstances caps, per-IP/per-UID rate limiting on /api/v1/*, infinite ISR (revalidate = false), and zero runtime AI API calls.
+Privacy-First Observability: Zero-cookie public web analytics (GDPR/CCPA/DPDP compliant), navigator.sendBeacon Web Vitals RUM (TTFB, LCP, INP, CLS), CIDR/rDNS-verified search/AI bot status & edge cache-hit monitoring, and symbolicated crash reporting (uploading sourcemaps privately and blocking public .map delivery).
+9. Phased Execution Plan & Automated CI Release Gates
+Phase 1 — Shared Contracts, Token System & Zero-Raster Covers
+Extract packages/contract (microblock.types.ts, visualTheme.ts, mathPlotEval.ts, book.zod.ts redirect hasher) from Admin CMS.
+Build packages/ui with --mr-* tokens, Logical CSS, <SquareBookCover /> generative SVG engine, and Server/Client split MicroBlockRenderer.
+Phase 2 — Crawl-First Public Web Engine (Next.js App Router)
+Implement / Home, /explore, /subjects/[lang]/[cat]/[sub], /authors/[slug], /books/[slug], /books/[slug]/[chapterSlug].
+Wire middleware.ts (/redirects 301s, 410 for archived books, staging noindex, CSP nonce), sitemap.ts, robots.ts, JSON-LD @graph, <script type="speculationrules">, and POST /api/internal/revalidate + pre-warmer.
+Phase 3 — Auth-Isolated Reader SaaS, Gamification & Offline Sync
+Implement Path=/api cookie auth + Bearer /api/v1/* API routes, Firestore reader security rules, Section 2 Summative Assessment server grader, Gamification engine (XP, Levels, Streaks, Mastery Matrix, Mistake Bank, Badges, Quests, Certificates), and /dashboard + /library/*.
+Implement Web IndexedDB offline vault + UUIDv7 idempotent sync queue.
+Phase 4 — Capacitor Mobile App Shell, Store Compliance & CI Hardening
+Build apps/mobile static shell with dynamic native adapters (Keychain/Keystore, SQLite, Library/NoCloud Filesystem, Haptics, Predictive Back, SystemBars).
+Wire StoreKit 2 / Play Billing + Sign in with Apple + App Attest / Play Integrity + /api/v1/system/compat + /.well-known/* deep links.
+Mandatory CI Release Gates (Blocking Merge/Deploy)
+Zero localhost / secret leaks in production web and mobile bundles.
+<head> AST Validator: Confirms capo.js order, valid <meta charset> in first 1,024 bytes, single <h1>, no premature </head>, valid JSON-LD @graph (zero retired types), and \u003c escaping.
+Byte Budget Gate: Uncompressed HTML + headers < 400 KB; every JS/CSS/JSON asset < 500 KB; zero Firebase/Capacitor SDK bytes in public route bundles.
+Zero-Raster UI Audit: Verifies zero <img> raster book thumbnails in catalog/book DOM and valid 1:1 <svg> covers across light/sepia/dark and ltr/rtl.
+SEO & Cache Hygiene Test: Confirms zero Set-Cookie on public routes, 301 on renamed slugs, 410 on archived books, 404 on unknown slugs, valid sitemap-index.xml and robots.txt.
+Native Store Gate: Verifies iOS PrivacyInfo.xcprivacy completeness, Android 16 KB ELF alignment (readelf -l check on .so libs), R8 minification active, and cross-viewport E2E parity (320px → 1440px + RTL + WCAG 2.2 AA axe-core zero critical violations).
