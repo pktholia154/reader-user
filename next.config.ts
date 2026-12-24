@@ -29,6 +29,15 @@ const nextConfig: NextConfig = {
   output: 'standalone',
   transpilePackages: ['motion'],
   async headers() {
+    const publicCdnCacheHeader = {
+      key: 'Cache-Control',
+      value: 'public, s-maxage=3600, stale-while-revalidate=86400',
+    };
+    const privateNoStoreHeader = {
+      key: 'Cache-Control',
+      value: 'private, no-store',
+    };
+
     return [
       {
         source: '/_next/static/:path*',
@@ -57,6 +66,26 @@ const nextConfig: NextConfig = {
           },
         ],
       },
+      // CDN edge caching for public SSR/ISR pages (repeat visitors served from regional edge nodes without waking Cloud Run or reading Firestore)
+      { source: '/', headers: [publicCdnCacheHeader] },
+      { source: '/categories', headers: [publicCdnCacheHeader] },
+      { source: '/explore', headers: [publicCdnCacheHeader] },
+      { source: '/search', headers: [publicCdnCacheHeader] },
+      { source: '/subjects', headers: [publicCdnCacheHeader] },
+      { source: '/subjects/:path*', headers: [publicCdnCacheHeader] },
+      { source: '/books/:path*', headers: [publicCdnCacheHeader] },
+      { source: '/authors/:path*', headers: [publicCdnCacheHeader] },
+      { source: '/about', headers: [publicCdnCacheHeader] },
+      { source: '/pricing', headers: [publicCdnCacheHeader] },
+      { source: '/privacy', headers: [publicCdnCacheHeader] },
+      { source: '/terms', headers: [publicCdnCacheHeader] },
+      // Never cache private/authenticated user routes on CDN edge
+      { source: '/dashboard/:path*', headers: [privateNoStoreHeader] },
+      { source: '/offline/:path*', headers: [privateNoStoreHeader] },
+      { source: '/library/:path*', headers: [privateNoStoreHeader] },
+      { source: '/achievements/:path*', headers: [privateNoStoreHeader] },
+      { source: '/account/:path*', headers: [privateNoStoreHeader] },
+      { source: '/auth/:path*', headers: [privateNoStoreHeader] },
     ];
   },
   webpack: (config, {dev}) => {

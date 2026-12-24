@@ -10,6 +10,8 @@ import { Text } from '@/components/atoms/Text';
 import { Divider } from '@/components/atoms/Primitives';
 import { absoluteUrl } from '@/lib/seo/siteUrl';
 
+export const revalidate = 3600;
+
 export const metadata: Metadata = {
   title: 'Global Subjects Directory',
   description:

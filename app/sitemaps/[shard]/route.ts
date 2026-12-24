@@ -12,7 +12,7 @@ import {
   type SitemapUrlEntry,
 } from '@/lib/seo/sitemap-helpers';
 
-export const revalidate = 60;
+export const revalidate = 3600;
 
 export async function GET(
   _req: Request,

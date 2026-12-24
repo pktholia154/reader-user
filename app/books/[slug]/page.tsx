@@ -6,6 +6,7 @@ import { ChevronRight } from 'lucide-react';
 import {
   getBookChapters,
   getBookRecordBySlug,
+  getPublishedBooks,
   getRelatedBooks,
   lookupRedirect,
 } from '@/lib/data/catalog-service';
@@ -18,7 +19,17 @@ import { PageShell } from '@/components/templates/PageShell';
 import { JsonLdGraph } from '@/components/reader/RichMathServer';
 import { absoluteUrl } from '@/lib/seo/siteUrl';
 
-export const revalidate = 60;
+export const revalidate = 3600;
+export const dynamicParams = true;
+
+export async function generateStaticParams() {
+  try {
+    const books = await getPublishedBooks();
+    return books.map((b) => ({ slug: b.slug }));
+  } catch {
+    return [];
+  }
+}
 
 const FEATURE_LABELS: Record<string, string> = {
   math: 'KaTeX Equations',

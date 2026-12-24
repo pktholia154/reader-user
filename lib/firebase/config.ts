@@ -1,25 +1,24 @@
 export const FIREBASE_DATABASE_ID =
-  process.env.NEXT_PUBLIC_FIREBASE_DATABASE_ID ||
-  'ai-studio-9c66fc58-2215-4488-9bbd-6c9a27a2483e';
+  process.env.NEXT_PUBLIC_FIREBASE_DATABASE_ID || 'graspo1';
 
 export const firebaseConfig = {
   apiKey:
     process.env.NEXT_PUBLIC_FIREBASE_API_KEY ||
-    'AIzaSyCxSeIX08oAAQqPdtwVKgImWvD2IsRpZXI',
+    'AIzaSyAoG-k_5sxAatq4CF_7t3jmoKNUkQSWyBA',
   authDomain:
     process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN ||
-    'mega-read.firebaseapp.com',
+    'graspo-85b59.firebaseapp.com',
   projectId:
-    process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || 'mega-read',
+    process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || 'graspo-85b59',
   storageBucket:
     process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET ||
-    'mega-read.firebasestorage.app',
+    'graspo-85b59.firebasestorage.app',
   messagingSenderId:
     process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID ||
-    '476449571999',
+    '531538584775',
   appId:
     process.env.NEXT_PUBLIC_FIREBASE_APP_ID ||
-    '1:476449571999:web:4ffaa7bc5eba411b320eaa',
+    '1:531538584775:web:e1d9f31f45a86eb8b20ae2',
 };
 
 export function getFirestoreRestBaseUrl(): string {

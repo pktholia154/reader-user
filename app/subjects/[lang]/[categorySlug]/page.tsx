@@ -13,6 +13,24 @@ import { Divider } from '@/components/atoms/Primitives';
 import { SectionHeader } from '@/components/molecules/SectionHeader';
 import { absoluteUrl } from '@/lib/seo/siteUrl';
 
+export const revalidate = 3600;
+export const dynamicParams = true;
+
+export async function generateStaticParams() {
+  try {
+    const taxonomies = await getTaxonomies();
+    const params: Array<{ lang: string; categorySlug: string }> = [];
+    for (const t of taxonomies) {
+      for (const c of t.categories) {
+        params.push({ lang: t.langCode, categorySlug: c.slug });
+      }
+    }
+    return params;
+  } catch {
+    return [];
+  }
+}
+
 export async function generateMetadata({
   params,
 }: {

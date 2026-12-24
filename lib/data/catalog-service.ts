@@ -105,7 +105,7 @@ async function runFirestoreQuery(
           limit: limitCount,
         },
       }),
-      next: { revalidate: 60 },
+      next: { revalidate: 3600, tags: ['books'] },
       signal: AbortSignal.timeout(5000),
     });
     if (!res.ok) return [];
@@ -125,7 +125,7 @@ async function fetchFirestoreDoc(path: string): Promise<Record<string, unknown> 
   try {
     const url = `${getFirestoreRestBaseUrl()}/${path}?key=${encodeURIComponent(firebaseConfig.apiKey)}`;
     const res = await fetch(url, {
-      next: { revalidate: 60 },
+      next: { revalidate: 3600, tags: ['taxonomy'] },
       signal: AbortSignal.timeout(4000),
     });
     if (!res.ok) return null;
@@ -144,7 +144,7 @@ async function fetchStorageJson<T>(storagePath: string): Promise<T | null> {
   try {
     const url = getStorageObjectUrl(storagePath);
     const res = await fetch(url, {
-      next: { revalidate: 300 },
+      next: { revalidate: 3600, tags: ['books'] },
       signal: AbortSignal.timeout(6000),
     });
     if (!res.ok) return null;
@@ -183,8 +183,8 @@ async function loadAllBookRecordsUncached(): Promise<BookRecord[]> {
 
 const getAllBookRecordsCached = unstable_cache(
   loadAllBookRecordsUncached,
-  ['megaread-live-books-v3'],
-  { tags: ['books'], revalidate: 60 }
+  ['graspo1-live-books-v1'],
+  { tags: ['books'], revalidate: 3600 }
 );
 
 async function loadTaxonomiesUncached(): Promise<TaxonomyLang[]> {
@@ -212,8 +212,8 @@ async function loadTaxonomiesUncached(): Promise<TaxonomyLang[]> {
 
 export const getTaxonomies = unstable_cache(
   loadTaxonomiesUncached,
-  ['megaread-live-taxonomies-v3'],
-  { tags: ['taxonomy'], revalidate: 60 }
+  ['graspo1-live-taxonomies-v1'],
+  { tags: ['taxonomy'], revalidate: 3600 }
 );
 
 export async function getPublishedBooks(): Promise<PublicBookDto[]> {

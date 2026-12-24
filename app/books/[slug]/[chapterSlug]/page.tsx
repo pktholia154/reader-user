@@ -2,7 +2,12 @@ import React from 'react';
 import Link from 'next/link';
 import { notFound, permanentRedirect } from 'next/navigation';
 import type { Metadata } from 'next';
-import { getChapterPayload, lookupRedirect } from '@/lib/data/catalog-service';
+import {
+  getBookChapters,
+  getChapterPayload,
+  getPublishedBooks,
+  lookupRedirect,
+} from '@/lib/data/catalog-service';
 import { MicroBlockRenderer } from '@/components/reader/MicroBlockRenderer';
 import { ReaderShell } from '@/components/reader/ReaderShell';
 import { SummativeQuizEngine } from '@/components/reader/SummativeQuizEngine';
@@ -15,7 +20,25 @@ import { Heading } from '@/components/atoms/Heading';
 import { Text } from '@/components/atoms/Text';
 import { absoluteUrl } from '@/lib/seo/siteUrl';
 
-export const revalidate = 60;
+export const revalidate = 3600;
+export const dynamicParams = true;
+
+export async function generateStaticParams() {
+  try {
+    const books = await getPublishedBooks();
+    const params: Array<{ slug: string; chapterSlug: string }> = [];
+    for (const book of books) {
+      const chapters = await getBookChapters(book.id, book.slug, book.manifestPath);
+      for (const ch of chapters) {
+        params.push({ slug: book.slug, chapterSlug: ch.fullSlug });
+        if (params.length >= 100) return params;
+      }
+    }
+    return params;
+  } catch {
+    return [];
+  }
+}
 
 export async function generateMetadata({
   params,

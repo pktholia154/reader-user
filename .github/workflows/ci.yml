@@ -1,0 +1,59 @@
+name: CI Quality Gate (Firebase App Hosting)
+
+# Firebase App Hosting automatically builds and rolls out pushes to `main` via `apphosting.yaml`.
+# This workflow validates TypeScript, ESLint, and Next.js production builds on every PR and push.
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Typecheck, Lint & Production Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    env:
+      NEXT_PUBLIC_SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL || 'https://graspo-85b59.web.app' }}
+      NEXT_PUBLIC_FIREBASE_PROJECT_ID: graspo-85b59
+      NEXT_PUBLIC_FIREBASE_DATABASE_ID: graspo1
+      NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION: ${{ vars.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION }}
+      NEXT_TELEMETRY_DISABLED: '1'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install --no-audit --no-fund
+          fi
+
+      - name: TypeScript typecheck
+        run: npm run typecheck
+
+      - name: ESLint validation
+        run: npm run lint
+
+      - name: Verify Next.js production build (SSR + ISR pre-rendering)
+        run: npm run build

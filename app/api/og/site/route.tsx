@@ -1,8 +1,10 @@
 import { ImageResponse } from 'next/og';
+import { getCanonicalHost } from '@/lib/seo/siteUrl';
 
 export const runtime = 'edge';
 
 export async function GET() {
+  const canonicalHost = getCanonicalHost();
   return new ImageResponse(
     (
       <div
@@ -84,7 +86,7 @@ export async function GET() {
           }}
         >
           <span>KaTeX Math · Interactive Simulations · Offline Study · LTR & RTL</span>
-          <span style={{ color: '#A5B4FC', fontWeight: 600 }}>mega-read.web.app</span>
+          <span style={{ color: '#A5B4FC', fontWeight: 600 }}>{canonicalHost}</span>
         </div>
       </div>
     ),

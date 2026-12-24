@@ -15,6 +15,14 @@ const PRIVATE_PREFIXES = [
   '/auth',
 ];
 
+const NON_HTML_CACHE_EXCLUDES = [
+  '/api/',
+  '/sitemaps/',
+  '/sitemap.xml',
+  '/robots.txt',
+  '/manifest.webmanifest',
+];
+
 const EDGE_REDIRECTS: Record<string, string> = {
   '/books/newtonian-mechanics-old': '/books/classical-mechanics-foundations',
   '/books/linear-algebra-v1': '/books/geometric-linear-algebra',
@@ -39,8 +47,7 @@ export function middleware(req: NextRequest) {
       ? pathname.slice(0, -1)
       : pathname;
 
-  // 1. Lock canonical to .web.app / primary domain:
-  // Single-hop 301 redirect from *.firebaseapp.com or www.<canonical> to canonical HTTPS origin.
+  // 1. Lock canonical domain: single-hop 301 redirect from *.firebaseapp.com or www.<canonical>
   const isAlternateDomain =
     (isAlternateFirebaseHost(forwardedHost) && forwardedHost !== canonicalHost) ||
     forwardedHost === `www.${canonicalHost}`;
@@ -76,6 +83,7 @@ export function middleware(req: NextRequest) {
           'Content-Type': 'text/html; charset=utf-8',
           'X-Robots-Tag': 'noindex, nofollow',
           'X-Content-Type-Options': 'nosniff',
+          'Cache-Control': 'public, s-maxage=86400, stale-while-revalidate=604800',
         },
       }
     );
@@ -83,7 +91,7 @@ export function middleware(req: NextRequest) {
 
   const res = NextResponse.next();
 
-  // 5. Staging, preview channel (--*.web.app), *.run.app, *.firebaseapp.com & private route protection
+  // 5. Staging, preview & private route indexing protection
   const isNonProdHost = isNonProdOrPreviewHost(forwardedHost);
   const isPrivateWorkspace = PRIVATE_PREFIXES.some(
     (p) => pathname === p || pathname.startsWith(`${p}/`)
@@ -93,7 +101,17 @@ export function middleware(req: NextRequest) {
     res.headers.set('X-Robots-Tag', 'noindex, nofollow');
   }
 
-  // 6. Standard security headers (preserving AI Studio iframe compatibility)
+  // 6. Edge CDN Cache-Control policy for Firebase App Hosting (Cloud CDN / Fastly edge nodes)
+  const isExcludedFromHtmlCache = NON_HTML_CACHE_EXCLUDES.some((prefix) =>
+    pathname.startsWith(prefix)
+  );
+  if (isPrivateWorkspace) {
+    res.headers.set('Cache-Control', 'private, no-store');
+  } else if ((req.method === 'GET' || req.method === 'HEAD') && !isExcludedFromHtmlCache) {
+    res.headers.set('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
+  }
+
+  // 7. Standard security headers (preserving AI Studio iframe compatibility)
   res.headers.set('X-Content-Type-Options', 'nosniff');
   res.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');

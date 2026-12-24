@@ -9,6 +9,9 @@ import { Text } from '@/components/atoms/Text';
 import { Divider } from '@/components/atoms/Primitives';
 import { absoluteUrl } from '@/lib/seo/siteUrl';
 
+export const dynamic = 'force-static';
+export const revalidate = 86400;
+
 export const metadata: Metadata = {
   title: 'Pricing & Plans',
   description:

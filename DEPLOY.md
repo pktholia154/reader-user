@@ -1,68 +1,53 @@
-# Production Auto-Publish & SEO Guide (`mega-read.web.app`)
+# Production Firebase App Hosting & SEO Guide (`graspo-85b59`)
 
-MegaRead runs on **Next.js 15 App Router** with server-rendered textbook chapters, KaTeX math, dynamic OpenGraph images (`/api/og/site`, `/api/og/book/[slug]`), sharded XML sitemaps (`/sitemap.xml`, `/sitemaps/*`), and edge canonical enforcement (`middleware.ts`).
+This app is configured for **Firebase App Hosting** (Cloud Run + global CDN edge nodes) with **Next.js 15 App Router**, **Firestore named database `graspo1` (`us-central1`)**, **CDN edge caching**, and **hourly ISR + build-time static pre-rendering**.
 
 ---
 
-## 1. AI Studio → GitHub → Firebase `.web.app` (Auto-Publish)
+## 1. Architecture Highlights (Zero Unnecessary Cloud Run / Firestore Hits)
 
-### Step A — Push to GitHub & Lock Dependencies
-1. Click **Push to GitHub** from AI Studio to sync this repository to GitHub.
-2. Clone the repo locally once and commit `package-lock.json` so GitHub Actions uses deterministic `npm ci`:
+- **CDN Edge Caching (`Cache-Control: public, s-maxage=3600, stale-while-revalidate=86400`):**
+  Applied via both `next.config.ts` and `middleware.ts` on all public SSR/ISR routes (`/`, `/categories`, `/explore`, `/search`, `/subjects/*`, `/books/*`, `/authors/*`, `/about`, `/pricing`, `/privacy`, `/terms`). Repeat visitors hit regional CDN edge nodes (including Indian CDN PoPs) for 1 hour—and serve stale-while-revalidate for 24 hours—without waking Cloud Run or reading Firestore.
+- **Private Route Protection:**
+  Authenticated workspaces (`/dashboard`, `/offline`, `/library`, `/achievements`, `/account`, `/auth`) emit `Cache-Control: private, no-store` and `X-Robots-Tag: noindex, nofollow`.
+- **Pre-rendering & Hourly ISR:**
+  - Rarely changing pages (`/about`, `/pricing`, `/privacy`, `/terms`) are statically pre-rendered at build time (`force-static`, daily revalidate).
+  - Catalog, subject, author, book, and chapter routes pre-render known slugs via `generateStaticParams()` and revalidate hourly (`revalidate = 3600`) with `dynamicParams = true` for newly published content.
+  - Firestore REST queries and Storage fetches in `lib/data/catalog-service.ts` cache for 1 hour (`revalidate: 3600`) and support instant webhook purging via `/api/internal/revalidate`.
+
+---
+
+## 2. Deploy via Firebase App Hosting (AI Studio → GitHub → Live)
+
+1. **Push to GitHub & lock dependencies:**
+   Push from AI Studio to GitHub, then run `npm install` once locally and commit `package-lock.json`.
+2. **Create Firebase App Hosting Backend (`graspo-85b59`):**
+   - Open **Firebase Console → Project `graspo-85b59` → Build → App Hosting → Get Started**.
+   - Select your preferred primary region (e.g., **`asia-east1`** or nearest available App Hosting region; global CDN PoPs in India automatically cache responses at the edge).
+   - Connect your GitHub repo and **`main`** branch. Every push to `main` automatically builds and rolls out via `apphosting.yaml`.
+3. **Optional — Enable server-only secrets in Cloud Secret Manager:**
    ```bash
-   npm install
-   git add package-lock.json
-   git commit -m "chore: lock npm dependencies for CI"
-   git push origin main
-   ```
-3. Keep `.env` / `.env.local` out of Git (already enforced in `.gitignore`).
-
-### Step B — Link Firebase Auto-Deploy (Choose One)
-
-**Option 1 — Firebase Hosting Web Frameworks + GitHub Actions (`.web.app`, pre-wired)**
-1. Run once locally to mint the GitHub deploy secret automatically:
-   ```bash
-   npm install -g firebase-tools
    firebase login
-   firebase init hosting:github
-   ```
-   Select project **`mega-read`** and keep the existing `.github/workflows/firebase-hosting-merge.yml` and `.github/workflows/firebase-hosting-pull-request.yml`.
-2. Verify the service account secret name in **GitHub Repo → Settings → Secrets and variables → Actions → Secrets** is `FIREBASE_SERVICE_ACCOUNT_MEGA_READ` (or update the secret name in both workflow files).
-
-**Option 2 — Firebase App Hosting (Recommended for Next.js SSR/ISR + Cloud Secret Manager)**
-1. In **Firebase Console → Build → App Hosting → Get Started**, connect your GitHub repository and `main` branch.
-2. `apphosting.yaml` is already configured with `NEXT_PUBLIC_SITE_URL=https://mega-read.web.app` and runtime-only secrets for `GEMINI_API_KEY` and `REVALIDATE_WEBHOOK_SECRET`.
-3. Store server-only secrets in Cloud Secret Manager:
-   ```bash
+   firebase use graspo-85b59
    firebase apphosting:secrets:set GEMINI_API_KEY
    firebase apphosting:secrets:set REVALIDATE_WEBHOOK_SECRET
    ```
-   > **Security rule:** Never put `GEMINI_API_KEY` in `NEXT_PUBLIC_*` variables or client code.
-
-### Step C — Configure GitHub Actions Variables & Secrets
-In **GitHub Repo → Settings → Secrets and variables → Actions**:
-- **Variables (public):**
-  - `NEXT_PUBLIC_SITE_URL` = `https://mega-read.web.app` (or your custom domain)
-  - `NEXT_PUBLIC_FIREBASE_PROJECT_ID` = `mega-read`
-  - `NEXT_PUBLIC_FIREBASE_DATABASE_ID` = `ai-studio-9c66fc58-2215-4488-9bbd-6c9a27a2483e`
-  - `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` = `<token from Google Search Console>`
-- **Secrets:**
-  - `FIREBASE_SERVICE_ACCOUNT_MEGA_READ` (created by `firebase init hosting:github`)
-  - `NEXT_PUBLIC_FIREBASE_API_KEY` (optional override; defaults to `lib/firebase/config.ts`)
-
-Every push to `main` runs: **TypeScript check → ESLint → Next.js build → Firebase `.web.app` deploy → Automated SEO smoke test (`scripts/verify-seo.mjs`)**. Pull requests automatically receive a 7-day preview URL with `X-Robots-Tag: noindex, nofollow`.
+   Then uncomment their entries in `apphosting.yaml` and push to `main`. *(Never expose `GEMINI_API_KEY` in `NEXT_PUBLIC_*` client env variables.)*
+4. **Lock your canonical domain:**
+   - Once App Hosting creates your backend URL (e.g. `https://<backend>--graspo-85b59.<region>.hosted.app`) or you attach a custom domain, set `NEXT_PUBLIC_SITE_URL` in `apphosting.yaml` to that exact HTTPS origin (no trailing slash).
+5. **Deploy Firestore rules to the `graspo1` (`us-central1`) database:**
+   ```bash
+   npm run deploy:rules
+   ```
 
 ---
 
-## 2. SEO-First Verification Checklist
+## 3. Google Search Console & Automated Verification
 
-- **Canonical domain lock:** `lib/seo/siteUrl.ts` resolves every `<link rel="canonical">`, `og:url`, `og:image`, `robots.txt`, `sitemap.xml`, and JSON-LD URL strictly to `NEXT_PUBLIC_SITE_URL` (`https://mega-read.web.app`).
-- **No duplicate `.firebaseapp.com` indexing:** `middleware.ts` issues a single-hop **301 redirect** from `mega-read.firebaseapp.com` (and `www.`) to `https://mega-read.web.app`, and injects `X-Robots-Tag: noindex, nofollow` on preview channels (`--*.web.app`), `.run.app`, and private routes.
-- **Google Search Console:**
-  1. Add `https://mega-read.web.app` as a **URL-prefix property** in Google Search Console.
-  2. Choose **HTML tag** verification, copy the `content="..."` token, and save it as `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` in GitHub Variables (or `apphosting.yaml`).
-  3. After deployment, verify ownership and submit `https://mega-read.web.app/sitemap.xml`.
-- **Manual smoke test anytime:**
-  ```bash
-  npm run seo:verify -- https://mega-read.web.app
-  ```
+1. Add your canonical `NEXT_PUBLIC_SITE_URL` as a **URL-prefix property** in Google Search Console.
+2. Choose **HTML tag** verification, copy the `content="..."` token into `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` inside `apphosting.yaml`, and push to `main`.
+3. Submit `<NEXT_PUBLIC_SITE_URL>/sitemap.xml` in Search Console.
+4. Run the automated SEO + CDN header check anytime:
+   ```bash
+   npm run seo:verify -- https://your-live-domain
+   ```

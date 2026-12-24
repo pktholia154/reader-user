@@ -1,4 +1,5 @@
-# Firebase App Hosting configuration for Next.js 15 App Router SSR/ISR
+# Firebase App Hosting configuration for Next.js 15 App Router (SSR / ISR / API Routes)
+# Project: graspo-85b59 | Firestore Database: graspo1 (us-central1)
 # Docs: https://firebase.google.com/docs/app-hosting/configure
 
 runConfig:
@@ -9,40 +10,72 @@ runConfig:
   maxInstances: 10
 
 env:
-  # Canonical HTTPS origin locked strictly to .web.app (or custom domain)
+  # Canonical production HTTPS origin for SEO metadataBase, canonicals, sitemaps, and robots.txt.
+  # Replace with your Firebase App Hosting *.hosted.app URL or custom domain once provisioned.
   - variable: NEXT_PUBLIC_SITE_URL
-    value: https://mega-read.web.app
+    value: https://graspo-85b59.web.app
     availability:
       - BUILD
       - RUNTIME
 
-  # Public Firebase client project & Firestore database ID
+  # Public Firebase Web SDK config for project graspo-85b59 (database: graspo1, us-central1)
   - variable: NEXT_PUBLIC_FIREBASE_PROJECT_ID
-    value: mega-read
+    value: graspo-85b59
     availability:
       - BUILD
       - RUNTIME
 
   - variable: NEXT_PUBLIC_FIREBASE_DATABASE_ID
-    value: ai-studio-9c66fc58-2215-4488-9bbd-6c9a27a2483e
+    value: graspo1
     availability:
       - BUILD
       - RUNTIME
 
-  # Optional: Google Search Console HTML meta tag verification code
-  - variable: NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION
-    value: ""
+  - variable: NEXT_PUBLIC_FIREBASE_API_KEY
+    value: AIzaSyAoG-k_5sxAatq4CF_7t3jmoKNUkQSWyBA
     availability:
       - BUILD
       - RUNTIME
 
-  # Server-only secrets stored in Cloud Secret Manager (NEVER exposed to client bundles)
-  - variable: GEMINI_API_KEY
-    secret: GEMINI_API_KEY
+  - variable: NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN
+    value: graspo-85b59.firebaseapp.com
     availability:
+      - BUILD
       - RUNTIME
 
-  - variable: REVALIDATE_WEBHOOK_SECRET
-    secret: REVALIDATE_WEBHOOK_SECRET
+  - variable: NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET
+    value: graspo-85b59.firebasestorage.app
     availability:
+      - BUILD
       - RUNTIME
+
+  - variable: NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID
+    value: "531538584775"
+    availability:
+      - BUILD
+      - RUNTIME
+
+  - variable: NEXT_PUBLIC_FIREBASE_APP_ID
+    value: 1:531538584775:web:e1d9f31f45a86eb8b20ae2
+    availability:
+      - BUILD
+      - RUNTIME
+
+  # Optional: Uncomment and paste your Google Search Console HTML tag token once created
+  # (Firebase App Hosting rejects empty string values).
+  # - variable: NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION
+  #   value: your-google-site-verification-token
+  #   availability:
+  #     - BUILD
+  #     - RUNTIME
+
+  # Optional server-only secrets: Uncomment AFTER creating each secret via
+  # `firebase apphosting:secrets:set <NAME>` and granting backend access.
+  # - variable: GEMINI_API_KEY
+  #   secret: GEMINI_API_KEY
+  #   availability:
+  #     - RUNTIME
+  # - variable: REVALIDATE_WEBHOOK_SECRET
+  #   secret: REVALIDATE_WEBHOOK_SECRET
+  #   availability:
+  #     - RUNTIME

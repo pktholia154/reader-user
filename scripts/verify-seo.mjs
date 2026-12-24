@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /**
- * Automated post-deploy SEO smoke check.
- * Usage: node scripts/verify-seo.mjs https://mega-read.web.app
+ * Automated post-deploy SEO & CDN Cache smoke check for Firebase App Hosting.
+ * Usage: node scripts/verify-seo.mjs https://your-app-hosting-domain.hosted.app
  */
 
-const rawBase = process.argv[2] || process.env.NEXT_PUBLIC_SITE_URL || 'https://mega-read.web.app';
+const rawBase = process.argv[2] || process.env.NEXT_PUBLIC_SITE_URL || 'https://graspo-85b59.web.app';
 const baseUrl = rawBase.replace(/\/+$/, '');
 const parsed = new URL(baseUrl);
 
@@ -26,13 +26,20 @@ async function checkText(path) {
 }
 
 async function main() {
-  console.log(`Verifying SEO endpoints for ${baseUrl}...\n`);
+  console.log(`Verifying SEO & CDN caching for ${baseUrl}...\n`);
 
-  // 1. Homepage HTML metadata & canonical
+  // 1. Homepage HTML metadata, canonical & CDN Cache-Control
   try {
     const { res, text } = await checkText('/');
     if (res.status === 200) pass('GET / returned 200 OK');
     else fail(`GET / returned ${res.status}`);
+
+    const cc = res.headers.get('cache-control') || '';
+    if (cc.includes('s-maxage=3600') && cc.includes('stale-while-revalidate=86400')) {
+      pass(`CDN Cache-Control active: ${cc}`);
+    } else {
+      fail(`Expected CDN Cache-Control with s-maxage=3600 & stale-while-revalidate=86400 (found: ${cc || 'none'})`);
+    }
 
     const canonicalMatch = text.match(/<link[^>]+rel=["']canonical["'][^>]+href=["']([^"']+)["']/i);
     if (canonicalMatch && canonicalMatch[1].startsWith(baseUrl)) {
@@ -105,7 +112,21 @@ async function main() {
     fail(`GET /api/og/site failed: ${err.message}`);
   }
 
-  // 5. If canonical is *.web.app, check *.firebaseapp.com 301 redirect
+  // 5. Private route must never be CDN cached
+  try {
+    const res = await fetch(`${baseUrl}/dashboard`, { redirect: 'manual' });
+    const cc = res.headers.get('cache-control') || '';
+    const robots = res.headers.get('x-robots-tag') || '';
+    if (cc.includes('no-store') && robots.includes('noindex')) {
+      pass(`Private /dashboard protected (Cache-Control: ${cc}, X-Robots-Tag: ${robots})`);
+    } else {
+      fail(`/dashboard headers incomplete (Cache-Control: ${cc}, X-Robots-Tag: ${robots})`);
+    }
+  } catch (err) {
+    fail(`Private route check failed: ${err.message}`);
+  }
+
+  // 6. If canonical is *.web.app, verify *.firebaseapp.com 301 redirect
   if (parsed.hostname.endsWith('.web.app')) {
     const firebaseAppUrl = `https://${parsed.hostname.replace(/\.web\.app$/, '.firebaseapp.com')}/`;
     try {
@@ -123,10 +144,10 @@ async function main() {
 
   console.log('');
   if (failures > 0) {
-    console.error(`SEO verification finished with ${failures} failure(s).`);
+    console.error(`Verification finished with ${failures} failure(s).`);
     process.exit(1);
   }
-  console.log('All SEO checks passed.');
+  console.log('All SEO & CDN checks passed.');
 }
 
 main();

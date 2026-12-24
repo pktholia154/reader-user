@@ -2,7 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
-import { getAuthorWithBooks } from '@/lib/data/catalog-service';
+import { getAuthorWithBooks, getPublishedBooks } from '@/lib/data/catalog-service';
 import { BookGridItem } from '@/components/molecules/BookGridItem';
 import { JsonLdGraph } from '@/components/reader/RichMathServer';
 import { PageShell } from '@/components/templates/PageShell';
@@ -11,6 +11,19 @@ import { Text } from '@/components/atoms/Text';
 import { Divider } from '@/components/atoms/Primitives';
 import { SectionHeader, StatInline } from '@/components/molecules/SectionHeader';
 import { absoluteUrl } from '@/lib/seo/siteUrl';
+
+export const revalidate = 3600;
+export const dynamicParams = true;
+
+export async function generateStaticParams() {
+  try {
+    const books = await getPublishedBooks();
+    const slugs = Array.from(new Set(books.map((b) => b.authorSlug).filter(Boolean)));
+    return slugs.map((authorSlug) => ({ authorSlug }));
+  } catch {
+    return [];
+  }
+}
 
 export async function generateMetadata({
   params,

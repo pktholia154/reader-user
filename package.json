@@ -9,7 +9,6 @@
     "lint": "eslint .",
     "typecheck": "next typegen && tsc --noEmit",
     "clean": "next clean",
-    "deploy:hosting": "FIREBASE_CLI_EXPERIMENTS=webframeworks firebase deploy --only hosting",
     "deploy:rules": "firebase deploy --only firestore:rules",
     "seo:verify": "node scripts/verify-seo.mjs"
   },

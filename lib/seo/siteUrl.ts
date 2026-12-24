@@ -1,5 +1,5 @@
 const DEFAULT_FIREBASE_PROJECT_ID =
-  process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID?.trim() || 'mega-read';
+  process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID?.trim() || 'graspo-85b59';
 
 const FALLBACK_SITE_URL = `https://${DEFAULT_FIREBASE_PROJECT_ID}.web.app`;
 
@@ -17,7 +17,7 @@ function normalizeOrigin(raw?: string): string {
 }
 
 /**
- * Canonical HTTPS origin locked to NEXT_PUBLIC_SITE_URL (defaults to https://<projectId>.web.app).
+ * Canonical HTTPS origin locked to NEXT_PUBLIC_SITE_URL (Firebase App Hosting *.hosted.app or custom domain).
  * Never returns a trailing slash.
  */
 export const SITE_URL = normalizeOrigin(process.env.NEXT_PUBLIC_SITE_URL);
@@ -42,8 +42,7 @@ export function absoluteUrl(path = '/'): string {
 }
 
 /**
- * Firebase serves every Hosting site on both *.web.app and *.firebaseapp.com.
- * Requests on *.firebaseapp.com are 301-redirected to the canonical origin to prevent duplicate indexing.
+ * Firebase also serves *.firebaseapp.com. Redirect alternate hosts to the canonical origin.
  */
 export function isAlternateFirebaseHost(hostname: string): boolean {
   const host = hostname.toLowerCase();
@@ -51,7 +50,7 @@ export function isAlternateFirebaseHost(hostname: string): boolean {
 }
 
 /**
- * Firebase Hosting preview channels use `<site>--<channel>-<hash>.web.app`.
+ * Ephemeral preview hosts should not be indexed unless explicitly configured as the canonical host.
  */
 export function isFirebasePreviewChannelHost(hostname: string): boolean {
   const host = hostname.toLowerCase();
@@ -60,6 +59,10 @@ export function isFirebasePreviewChannelHost(hostname: string): boolean {
 
 export function isNonProdOrPreviewHost(hostname: string): boolean {
   const host = hostname.toLowerCase();
+  // Never noindex the configured canonical production host (e.g. custom domain or *.hosted.app)
+  if (host === getCanonicalHost()) {
+    return false;
+  }
   return (
     host === 'localhost' ||
     host === '127.0.0.1' ||

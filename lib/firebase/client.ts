@@ -64,7 +64,7 @@ export async function testConnection(): Promise<boolean> {
     return true;
   } catch (error) {
     if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.error('Please check your Firebase configuration for mega-read.');
+      console.error('Please check your Firebase configuration for graspo-85b59 (database: graspo1).');
       return false;
     }
     // Permission denied on /test/connection still proves live reachability

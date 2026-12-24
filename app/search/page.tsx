@@ -9,7 +9,7 @@ import { SearchExperience } from '@/components/organisms/SearchExperience';
 import { JsonLdGraph } from '@/components/reader/RichMathServer';
 import { absoluteUrl } from '@/lib/seo/siteUrl';
 
-export const revalidate = 60;
+export const revalidate = 3600;
 
 export const metadata: Metadata = {
   title: 'Search Textbooks',

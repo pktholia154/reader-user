@@ -9,7 +9,7 @@ import { AppFeaturesSection } from '@/components/organisms/AppFeaturesSection';
 import { Divider } from '@/components/atoms/Primitives';
 import { absoluteUrl } from '@/lib/seo/siteUrl';
 
-export const revalidate = 60;
+export const revalidate = 3600;
 
 export const metadata: Metadata = {
   title: 'MegaRead — Interactive Digital Textbooks',
