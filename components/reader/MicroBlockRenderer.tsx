@@ -30,7 +30,7 @@ export function MicroBlockRenderer({
 
   if (resolved.length === 0) {
     return (
-      <div className="my-8 rounded-[13px] border border-[var(--mr-border)] bg-[var(--mr-surface)] px-6 py-10 text-center">
+      <div className="my-6 rounded-none border-x-0 border-y border-[var(--mr-border)] bg-[var(--mr-bg)] px-4 py-8 text-center sm:my-8 sm:rounded-[13px] sm:border sm:px-6 sm:py-10">
         <p className="font-display text-[var(--mr-text-base)] font-semibold text-[var(--mr-fg)]">
           Chapter content is not available yet
         </p>

@@ -1,7 +1,6 @@
-export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://megaread.app').replace(
-  /\/+$/,
-  ''
-);
+import { SITE_URL } from './siteUrl';
+
+export { SITE_URL };
 
 export const SITEMAP_SHARD_SIZE = 5000;
 

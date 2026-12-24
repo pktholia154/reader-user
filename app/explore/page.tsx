@@ -7,6 +7,7 @@ import { JsonLdGraph } from '@/components/reader/RichMathServer';
 import { PageShell } from '@/components/templates/PageShell';
 import { Heading } from '@/components/atoms/Heading';
 import { Text } from '@/components/atoms/Text';
+import { absoluteUrl } from '@/lib/seo/siteUrl';
 
 export const revalidate = 60;
 
@@ -27,12 +28,12 @@ export default async function ExplorePage() {
     >
       <JsonLdGraph
         graph={[
-          { '@type': 'CollectionPage', name: 'Explore MegaRead Textbooks', url: 'https://megaread.app/explore' },
+          { '@type': 'CollectionPage', name: 'Explore MegaRead Textbooks', url: absoluteUrl('/explore') },
           {
             '@type': 'BreadcrumbList',
             itemListElement: [
-              { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://megaread.app/' },
-              { '@type': 'ListItem', position: 2, name: 'Explore', item: 'https://megaread.app/explore' },
+              { '@type': 'ListItem', position: 1, name: 'Home', item: absoluteUrl('/') },
+              { '@type': 'ListItem', position: 2, name: 'Explore', item: absoluteUrl('/explore') },
             ],
           },
         ]}

@@ -49,8 +49,11 @@ export function SummativeQuizEngine({
   const storageKey = `mr:s2_attempts:${bookId}_${paddedNum}`;
 
   const [mode, setMode] = useState<'practice' | 'exam'>('practice');
-  const [viewMode, setViewMode] = useState<'focus' | 'list'>('focus');
+  const [viewMode, setViewMode] = useState<'focus' | 'list'>('list');
   const [activeIndex, setActiveIndex] = useState(0);
+  const [multiStatus, setMultiStatus] = useState<
+    Record<string, { answered: boolean; correct: boolean }>
+  >({});
 
   const {
     attempts: practiceAnswers,
@@ -73,10 +76,29 @@ export function SummativeQuizEngine({
     return () => window.clearInterval(id);
   }, [mode, examResult]);
 
+  const getQuestionState = (q: NormalizedMcq): { answered: boolean; correct: boolean } => {
+    const isMulti = q.questionType === 'multi' || (q.ansIndices && q.ansIndices.length > 1);
+    if (isMulti) {
+      return multiStatus[q.id] ?? { answered: false, correct: false };
+    }
+    const chosen = answers[q.id];
+    if (chosen === undefined) return { answered: false, correct: false };
+    return { answered: true, correct: chosen === q.a };
+  };
+
   const scoreStats = useMemo(() => {
     let answered = 0;
     let correct = 0;
     for (const q of questions) {
+      const isMulti = q.questionType === 'multi' || (q.ansIndices && q.ansIndices.length > 1);
+      if (isMulti) {
+        const st = multiStatus[q.id];
+        if (st?.answered) {
+          answered++;
+          if (st.correct) correct++;
+        }
+        continue;
+      }
       const chosen = answers[q.id];
       if (chosen !== undefined) {
         answered++;
@@ -84,7 +106,7 @@ export function SummativeQuizEngine({
       }
     }
     return { answered, correct, total: questions.length };
-  }, [answers, questions]);
+  }, [answers, multiStatus, questions]);
 
   if (questions.length === 0) return null;
 
@@ -114,6 +136,10 @@ export function SummativeQuizEngine({
     }
   };
 
+  const handleMultiStatusChange = (qId: string, status: { answered: boolean; correct: boolean }) => {
+    setMultiStatus((prev) => ({ ...prev, [qId]: status }));
+  };
+
   const handleReset = (nextMode: 'practice' | 'exam') => {
     setMode(nextMode);
     if (nextMode === 'practice') {
@@ -121,6 +147,7 @@ export function SummativeQuizEngine({
     } else {
       setExamAnswers({});
     }
+    setMultiStatus({});
     setExamResult(null);
     setElapsedSec(0);
     setErrorMsg(null);
@@ -202,21 +229,18 @@ export function SummativeQuizEngine({
     <section
       id="section-2-assessment"
       aria-labelledby="assessment-heading"
-      className="mt-14 scroll-mt-28 border-t border-[var(--mr-border)] pt-10 text-start"
+      className="mt-1 scroll-mt-[142px] text-start sm:mt-2"
     >
       {/* Section Heading + Practice/Exam Switcher */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div className="flex flex-col gap-2.5 px-3 sm:flex-row sm:items-end sm:justify-between sm:gap-4 sm:px-0">
         <div>
-          <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--mr-accent)]">
-            Section 2 · Summative Assessment
-          </p>
           <h2
             id="assessment-heading"
-            className="font-display mt-1 text-[var(--mr-text-xl)] font-semibold leading-[1.28] text-[var(--mr-fg)]"
+            className="font-display text-[var(--mr-text-xl)] font-semibold leading-[1.28] text-[var(--mr-fg)]"
           >
             Chapter Assessment (<span className="font-mono tabular-nums">{questions.length}</span> Questions)
           </h2>
-          <p className="mt-1 text-[var(--mr-text-sm)] text-[var(--mr-muted)]">
+          <p className="mt-0.5 text-[var(--mr-text-sm)] text-[var(--mr-muted)]">
             Practice with instant explanations, or run Exam Mode for verified XP.
           </p>
         </div>
@@ -230,7 +254,7 @@ export function SummativeQuizEngine({
             type="button"
             onClick={() => handleReset('practice')}
             aria-pressed={mode === 'practice'}
-            className={`min-h-8 shrink-0 whitespace-nowrap rounded-md px-3.5 text-xs font-semibold transition-colors ${
+            className={`min-h-8 shrink-0 cursor-pointer whitespace-nowrap rounded-md px-3.5 text-xs font-semibold transition-colors ${
               mode === 'practice'
                 ? 'bg-[var(--mr-accent)] text-[var(--mr-accent-fg)]'
                 : 'text-[var(--mr-muted)] hover:text-[var(--mr-fg)]'
@@ -242,7 +266,7 @@ export function SummativeQuizEngine({
             type="button"
             onClick={() => handleReset('exam')}
             aria-pressed={mode === 'exam'}
-            className={`min-h-8 shrink-0 whitespace-nowrap rounded-md px-3.5 text-xs font-semibold transition-colors ${
+            className={`min-h-8 shrink-0 cursor-pointer whitespace-nowrap rounded-md px-3.5 text-xs font-semibold transition-colors ${
               mode === 'exam'
                 ? 'bg-[var(--mr-accent)] text-[var(--mr-accent-fg)]'
                 : 'text-[var(--mr-muted)] hover:text-[var(--mr-fg)]'
@@ -254,25 +278,22 @@ export function SummativeQuizEngine({
       </div>
 
       {questions.length < 10 && (
-        <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-amber-300/60 bg-amber-50/70 px-4 py-3 text-xs text-amber-900 dark:border-amber-700/50 dark:bg-amber-950/30 dark:text-amber-200">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>
-            Author notice: Section 2 currently has {questions.length} MCQs (recommended minimum is 10 MCQs).
-          </span>
+        <div className="mt-3 rounded-none border-x-0 border-y border-amber-300/80 bg-amber-500/[0.06] px-3 py-2 text-xs leading-[1.42] text-amber-800 sm:rounded-xl sm:border sm:px-4 sm:py-2.5 dark:border-amber-500/30 dark:bg-amber-400/[0.08] dark:text-amber-300">
+          <AlertTriangle className="me-1.5 inline-block h-4 w-4 align-[-3px]" aria-hidden="true" />
+          Author notice: Section 2 currently has {questions.length} MCQs (recommended minimum is 10 MCQs).
         </div>
       )}
 
-      {/* Top Interactive Control Card: Progress Bar + Counters + Focus/List Toggle + Quick-Jump Number Strip */}
-      <div className="mt-6 rounded-xl border border-[var(--mr-border)] bg-[var(--mr-surface)] p-4 sm:p-5">
-        {/* Progress Bar */}
-        <div className="flex items-center justify-between gap-3 text-xs">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono tabular-nums">
+      {/* Sticky Question Palette Bar: Progress + List/Focus Switch + Reset + All Question Jump Tiles */}
+      <div className="sticky top-[146px] z-10 mt-3 border-y border-[var(--mr-border)] bg-[var(--mr-bg)]/95 px-3 py-2.5 backdrop-blur-md sm:mt-4 sm:rounded-xl sm:border sm:px-4 sm:py-3 md:top-[152px]">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono tabular-nums">
             <span className="font-semibold text-[var(--mr-fg)]">
-              Answered {scoreStats.answered}/{scoreStats.total}
+              {scoreStats.answered}/{scoreStats.total} answered
             </span>
-            {showGradedState && (
-              <span className="font-semibold text-[var(--mr-success)]">
-                Correct {scoreStats.correct}/{scoreStats.answered}
+            {showGradedState && scoreStats.answered > 0 && (
+              <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                {scoreStats.correct} right
               </span>
             )}
             {mode === 'exam' && (
@@ -281,84 +302,83 @@ export function SummativeQuizEngine({
                 {mins}:{secs}
               </span>
             )}
+            <span className="text-[11px] font-semibold text-[var(--mr-accent)]">{progressPct}%</span>
           </div>
-          <span className="font-mono text-[11px] font-semibold tabular-nums text-[var(--mr-accent)]">
-            {progressPct}%
-          </span>
+
+          <div className="flex items-center gap-1.5">
+            <div
+              role="group"
+              aria-label="Display layout"
+              className="inline-flex rounded-lg border border-[var(--mr-border)] bg-[var(--mr-surface-subtle)] p-0.5"
+            >
+              <button
+                type="button"
+                onClick={() => setViewMode('list')}
+                aria-pressed={viewMode === 'list'}
+                className={`inline-flex h-7 cursor-pointer items-center gap-1 whitespace-nowrap rounded-md px-2 text-[11px] font-semibold transition-colors ${
+                  viewMode === 'list'
+                    ? 'border border-[var(--mr-border)] bg-[var(--mr-bg)] text-[var(--mr-accent)]'
+                    : 'text-[var(--mr-muted)] hover:text-[var(--mr-fg)]'
+                }`}
+              >
+                <List className="h-3 w-3" aria-hidden="true" />
+                List
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('focus')}
+                aria-pressed={viewMode === 'focus'}
+                className={`inline-flex h-7 cursor-pointer items-center gap-1 whitespace-nowrap rounded-md px-2 text-[11px] font-semibold transition-colors ${
+                  viewMode === 'focus'
+                    ? 'border border-[var(--mr-border)] bg-[var(--mr-bg)] text-[var(--mr-accent)]'
+                    : 'text-[var(--mr-muted)] hover:text-[var(--mr-fg)]'
+                }`}
+              >
+                <Layers className="h-3 w-3" aria-hidden="true" />
+                Focus
+              </button>
+            </div>
+
+            {scoreStats.answered > 0 && (
+              <button
+                type="button"
+                onClick={() => handleReset(mode)}
+                title="Reset answers"
+                aria-label="Reset answers"
+                className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-[var(--mr-border)] bg-[var(--mr-surface-subtle)] px-2 text-[11px] font-semibold text-[var(--mr-muted)] transition-colors hover:text-[var(--mr-fg)]"
+              >
+                <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                <span className="hidden sm:inline">Reset</span>
+              </button>
+            )}
+          </div>
         </div>
 
-        <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-[var(--mr-surface-muted)]">
+        <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-[var(--mr-surface-muted)]">
           <div
             className="h-full rounded-full bg-[var(--mr-accent)] transition-[width] duration-200"
             style={{ width: `${progressPct}%` }}
           />
         </div>
 
-        {/* Mode Toggle (Focus vs List) + Reset */}
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-2.5 border-t border-[var(--mr-hairline)] pt-3.5">
-          <div
-            role="group"
-            aria-label="Display layout"
-            className="inline-flex rounded-lg border border-[var(--mr-border)] bg-[var(--mr-surface-subtle)] p-0.5"
-          >
-            <button
-              type="button"
-              onClick={() => setViewMode('focus')}
-              aria-pressed={viewMode === 'focus'}
-              className={`inline-flex min-h-8 items-center gap-1.5 whitespace-nowrap rounded-md px-3 text-xs font-semibold transition-colors ${
-                viewMode === 'focus'
-                  ? 'bg-[var(--mr-surface)] text-[var(--mr-accent)] border border-[var(--mr-border)]'
-                  : 'text-[var(--mr-muted)] hover:text-[var(--mr-fg)]'
-              }`}
-            >
-              <Layers className="h-3.5 w-3.5" aria-hidden="true" />
-              Focus Mode
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('list')}
-              aria-pressed={viewMode === 'list'}
-              className={`inline-flex min-h-8 items-center gap-1.5 whitespace-nowrap rounded-md px-3 text-xs font-semibold transition-colors ${
-                viewMode === 'list'
-                  ? 'bg-[var(--mr-surface)] text-[var(--mr-accent)] border border-[var(--mr-border)]'
-                  : 'text-[var(--mr-muted)] hover:text-[var(--mr-fg)]'
-              }`}
-            >
-              <List className="h-3.5 w-3.5" aria-hidden="true" />
-              List Mode
-            </button>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => handleReset(mode)}
-            className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-[var(--mr-border)] bg-[var(--mr-surface-subtle)] px-3 text-xs font-semibold text-[var(--mr-muted)] transition-colors hover:bg-[var(--mr-surface-hover)] hover:text-[var(--mr-fg)]"
-          >
-            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-            Reset
-          </button>
-        </div>
-
-        {/* Quick-Jump Number Strip */}
+        {/* Always-Visible Question Palette */}
         <div
           role="navigation"
-          aria-label="Quick-jump question strip"
-          className="mt-3.5 flex flex-wrap gap-1.5"
+          aria-label="Question palette"
+          className="mt-2 flex flex-wrap gap-1.5"
         >
           {questions.map((q, idx) => {
-            const chosen = answers[q.id];
-            const isAnswered = chosen !== undefined;
-            const isCorrect = isAnswered && chosen === q.a;
-            const isCurrent = viewMode === 'focus' && idx === safeActiveIdx;
+            const st = getQuestionState(q);
+            const isCurrent = idx === safeActiveIdx;
 
             let toneClass =
-              'border-[var(--mr-border)] bg-[var(--mr-surface-subtle)] text-[var(--mr-fg-secondary)] hover:border-[var(--mr-accent-border)] hover:text-[var(--mr-fg)]';
+              'border-[var(--mr-border)] bg-[var(--mr-surface-subtle)] text-[var(--mr-muted)] hover:border-[var(--mr-accent-border)] hover:text-[var(--mr-fg)]';
 
-            if (isAnswered && showGradedState) {
-              toneClass = isCorrect
-                ? 'border-[var(--mr-success)]/45 bg-[var(--mr-success-soft)] text-[var(--mr-success)]'
-                : 'border-[var(--mr-danger)]/45 bg-[var(--mr-danger-soft)] text-[var(--mr-danger)]';
-            } else if (isAnswered) {
+            if (st.answered && showGradedState) {
+              toneClass = st.correct
+                ? 'border-emerald-500/45 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                : 'border-rose-500/45 bg-rose-500/15 text-rose-700 dark:text-rose-300';
+            } else if (st.answered) {
               toneClass =
                 'border-[var(--mr-accent-border)] bg-[var(--mr-accent-soft)] text-[var(--mr-accent)]';
             }
@@ -369,9 +389,19 @@ export function SummativeQuizEngine({
                 type="button"
                 onClick={() => handleJumpTo(idx)}
                 aria-current={isCurrent ? 'step' : undefined}
-                aria-label={`Question ${idx + 1}${isAnswered ? ', answered' : ''}`}
-                className={`inline-flex h-8 min-w-8 items-center justify-center rounded-lg border px-2 font-mono text-xs font-semibold tabular-nums transition-colors ${toneClass} ${
-                  isCurrent ? 'ring-2 ring-[var(--mr-accent)] ring-offset-1 ring-offset-[var(--mr-surface)]' : ''
+                aria-label={`Question ${idx + 1}${
+                  st.answered
+                    ? showGradedState
+                      ? st.correct
+                        ? ', correct'
+                        : ', incorrect'
+                      : ', attempted'
+                    : ', not attempted'
+                }`}
+                className={`inline-flex h-7 min-w-7 cursor-pointer items-center justify-center rounded-md border px-1.5 font-mono text-[11px] font-semibold tabular-nums transition-colors ${toneClass} ${
+                  isCurrent && viewMode === 'focus'
+                    ? 'ring-2 ring-[var(--mr-accent)] ring-offset-1 ring-offset-[var(--mr-bg)]'
+                    : ''
                 }`}
               >
                 {idx + 1}
@@ -383,22 +413,20 @@ export function SummativeQuizEngine({
 
       {/* Graded Report Banner */}
       {examResult && (
-        <div role="status" className="mt-6 rounded-xl border border-[var(--mr-border)] bg-[var(--mr-surface)] p-5 sm:p-6">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="flex items-start gap-2.5">
-              <ShieldCheck
-                className="mt-0.5 h-5 w-5 shrink-0 text-[var(--mr-success)]"
-                aria-hidden="true"
-              />
-              <div>
-                <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--mr-success)]">
-                  Verified Mastery Report
-                </p>
-                <h3 className="font-display mt-1 text-xl font-semibold tabular-nums text-[var(--mr-fg)]">
-                  <span className="font-mono">{examResult.correctCount} / {examResult.totalQuestions}</span> Correct (
-                  <span className="font-mono">{examResult.accuracyPct}%</span>)
-                </h3>
-              </div>
+        <div role="status" className="mt-4 rounded-none border-x-0 border-y border-emerald-500/30 bg-emerald-500/[0.06] p-3.5 sm:mt-5 sm:rounded-xl sm:border sm:p-6 dark:border-emerald-400/30 dark:bg-emerald-400/[0.08]">
+          <div className="flex flex-wrap items-start justify-between gap-3 sm:gap-4">
+            <div className="min-w-0 flex-1">
+              <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                <ShieldCheck
+                  className="me-1.5 inline-block h-4 w-4 align-[-3px]"
+                  aria-hidden="true"
+                />
+                Verified Mastery Report
+              </p>
+              <h3 className="font-display mt-1 text-xl font-semibold tabular-nums text-[var(--mr-fg)]">
+                <span className="font-mono">{examResult.correctCount} / {examResult.totalQuestions}</span> Correct (
+                <span className="font-mono">{examResult.accuracyPct}%</span>)
+              </h3>
             </div>
             <div className="text-end font-mono tabular-nums">
               <p className="text-lg font-bold text-[var(--mr-accent)]">
@@ -442,9 +470,9 @@ export function SummativeQuizEngine({
         </div>
       )}
 
-      {/* Questions: Focus Mode (single item) OR List Mode (all items) */}
+      {/* Questions: List Mode (default, toggle/collapsible) OR Focus Mode (single expanded item) */}
       {viewMode === 'focus' && activeQuestion ? (
-        <div className="mt-5 space-y-4">
+        <div className="mt-4 space-y-4">
           <McqCard
             key={activeQuestion.id}
             question={activeQuestion}
@@ -452,18 +480,19 @@ export function SummativeQuizEngine({
             selectedOption={answers[activeQuestion.id]}
             onSelect={(optIdx) => handleSelectOption(activeQuestion.id, optIdx)}
             onRetry={() => handleRetryQuestion(activeQuestion.id)}
+            onMultiStatusChange={(st) => handleMultiStatusChange(activeQuestion.id, st)}
             theme={theme}
             renderBlocks={renderNestedBlocks}
             deferFeedback={mode === 'exam' && !examResult}
             locked={Boolean(examResult)}
           />
 
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center justify-between gap-3 px-3 sm:px-0">
             <button
               type="button"
               disabled={safeActiveIdx === 0}
               onClick={() => setActiveIndex((i) => Math.max(0, i - 1))}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-[var(--mr-border)] bg-[var(--mr-surface)] px-3.5 text-xs font-semibold text-[var(--mr-fg)] transition-colors hover:bg-[var(--mr-surface-subtle)] disabled:opacity-40"
+              className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--mr-border)] bg-[var(--mr-bg)] px-3.5 text-xs font-semibold text-[var(--mr-fg)] transition-colors hover:border-[var(--mr-accent)] disabled:opacity-40"
             >
               <ChevronLeft className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
               Previous
@@ -477,7 +506,7 @@ export function SummativeQuizEngine({
               type="button"
               disabled={safeActiveIdx >= questions.length - 1}
               onClick={() => setActiveIndex((i) => Math.min(questions.length - 1, i + 1))}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-[var(--mr-border)] bg-[var(--mr-surface)] px-3.5 text-xs font-semibold text-[var(--mr-fg)] transition-colors hover:bg-[var(--mr-surface-subtle)] disabled:opacity-40"
+              className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--mr-border)] bg-[var(--mr-bg)] px-3.5 text-xs font-semibold text-[var(--mr-fg)] transition-colors hover:border-[var(--mr-accent)] disabled:opacity-40"
             >
               Next
               <ChevronRight className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
@@ -485,7 +514,7 @@ export function SummativeQuizEngine({
           </div>
         </div>
       ) : (
-        <div className="mt-5 space-y-4 sm:space-y-5">
+        <div className="mt-4 space-y-2.5 sm:space-y-3">
           {questions.map((q, qIdx) => (
             <McqCard
               key={q.id}
@@ -494,6 +523,7 @@ export function SummativeQuizEngine({
               selectedOption={answers[q.id]}
               onSelect={(optIdx) => handleSelectOption(q.id, optIdx)}
               onRetry={() => handleRetryQuestion(q.id)}
+              onMultiStatusChange={(st) => handleMultiStatusChange(q.id, st)}
               theme={theme}
               renderBlocks={renderNestedBlocks}
               deferFeedback={mode === 'exam' && !examResult}
@@ -510,7 +540,7 @@ export function SummativeQuizEngine({
       )}
 
       {!examResult && (
-        <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-[var(--mr-border)] pt-6">
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--mr-border)] px-3 pt-5 sm:mt-6 sm:gap-4 sm:px-0 sm:pt-6">
           <p className="text-[var(--mr-text-sm)] text-[var(--mr-muted)]">
             {mode === 'exam'
               ? 'Submit your answers for verified XP and topic mastery grading.'
@@ -520,7 +550,7 @@ export function SummativeQuizEngine({
             type="button"
             disabled={submitting || scoreStats.answered === 0}
             onClick={handleSubmitExam}
-            className="inline-flex min-h-10 shrink-0 items-center justify-center whitespace-nowrap rounded-lg bg-[var(--mr-accent)] px-5 text-sm font-semibold text-[var(--mr-accent-fg)] transition-colors hover:bg-[var(--mr-accent-hover)] disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex min-h-10 shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-lg bg-[var(--mr-accent)] px-5 text-sm font-semibold text-[var(--mr-accent-fg)] transition-colors hover:bg-[var(--mr-accent-hover)] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {submitting ? 'Grading...' : 'Submit & Award XP'}
           </button>

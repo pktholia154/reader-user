@@ -79,6 +79,84 @@ export function themeTokensToCssVars(theme: ReaderTheme): Record<string, string>
 }
 
 /**
+ * Builds the postMessage token payload for sandboxed HTML5 widgets.
+ * Includes CSS custom properties (`--mr-*` and short `--*` aliases) for
+ * `style.setProperty` plus plain keys for legacy widgets reading `tokens.bg`.
+ */
+export function buildIframeThemeTokens(theme: ReaderTheme): Record<string, string> {
+  const t = READER_THEME_TOKENS[theme];
+  const cssVars = themeTokensToCssVars(theme);
+  return {
+    ...cssVars,
+    '--bg': t.bg,
+    '--surface': t.surface,
+    '--surface-2': t.surface2,
+    '--border': t.border,
+    '--fg': t.fg,
+    '--muted': t.muted,
+    '--grid': t.grid,
+    '--accent': t.accent,
+    '--accent2': t.accent2,
+    '--warn': t.warn,
+    '--danger': t.danger,
+    bg: t.bg,
+    surface: t.surface,
+    surface2: t.surface2,
+    border: t.border,
+    fg: t.fg,
+    muted: t.muted,
+    grid: t.grid,
+    accent: t.accent,
+    accent2: t.accent2,
+    warn: t.warn,
+    danger: t.danger,
+  };
+}
+
+/**
+ * Injects transparent root background CSS and the `mr:theme` postMessage
+ * bridge into HTML5 widget srcDoc content so both new and already-saved
+ * widgets respond immediately to light, sepia, and dark theme switches.
+ */
+export function injectHtml5ThemeBridge(html: string): string {
+  if (!html) return '';
+  const bridge = `<style data-mr-theme-bridge>
+html, body { background: transparent !important; }
+</style>
+<script data-mr-theme-bridge>
+(function(){
+  if (window.__MR_THEME_BRIDGE__) return;
+  window.__MR_THEME_BRIDGE__ = true;
+  window.addEventListener("message", function(e) {
+    if (!e.data || e.data.type !== "mr:theme") return;
+    var theme = e.data.theme;
+    var tokens = e.data.tokens;
+    var root = document.documentElement;
+    root.style.colorScheme = theme === "dark" ? "dark" : "light";
+    root.setAttribute("data-mr-theme", theme || "light");
+    Object.entries(tokens || {}).forEach(function(entry) {
+      var k = entry[0];
+      var v = entry[1];
+      if (k.indexOf("--") === 0 && typeof v === "string") {
+        root.style.setProperty(k, v);
+      }
+    });
+    window.__MR_THEME__ = { theme: theme, tokens: tokens };
+    window.dispatchEvent(new CustomEvent("mr-theme-change", { detail: { theme: theme, tokens: tokens } }));
+  });
+})();
+</script>`;
+
+  if (/<head[^>]*>/i.test(html)) {
+    return html.replace(/<head[^>]*>/i, (match) => `${match}\n${bridge}`);
+  }
+  if (/<html[^>]*>/i.test(html)) {
+    return html.replace(/<html[^>]*>/i, (match) => `${match}\n<head>${bridge}</head>`);
+  }
+  return `<!DOCTYPE html><html><head>${bridge}</head><body>${html}</body></html>`;
+}
+
+/**
  * Strips light full-canvas backdrop <rect> elements and remaps dark hard-coded
  * strokes/fills (#000, #0f172a, #111827, #1e293b) for sepia and dark reading modes.
  * Sanitizes with DOMPurify SVG profile (no scripts, foreignObject, or event handlers).
@@ -196,85 +274,87 @@ export function getSemanticPalette(tone: SemanticTone, theme: ReaderTheme): {
   const bodyColor =
     theme === 'dark' ? '#CBD5E1' : theme === 'sepia' ? '#261F16' : '#334155';
 
+  const pageBg = 'var(--mr-bg)';
+
   // Alert / Exam Trap — Rose
   if (tone === 'alert' || tone === 'pitfall') {
     if (theme === 'dark') {
-      return { bg: 'rgba(225, 29, 72, 0.11)', border: 'rgba(251, 113, 133, 0.3)', titleColor: '#FB7185', bodyColor };
+      return { bg: 'rgba(251, 113, 133, 0.08)', border: 'rgba(251, 113, 133, 0.28)', titleColor: '#FB7185', bodyColor };
     }
     if (theme === 'sepia') {
-      return { bg: '#F9EBE6', border: '#E6BDB5', titleColor: '#BE123C', bodyColor };
+      return { bg: 'rgba(190, 18, 60, 0.055)', border: '#E6BDB5', titleColor: '#BE123C', bodyColor };
     }
-    return { bg: '#FFF1F2', border: '#FECDD3', titleColor: '#BE123C', bodyColor };
+    return { bg: 'rgba(225, 29, 72, 0.055)', border: '#FECDD3', titleColor: '#BE123C', bodyColor };
   }
 
   // Warning — Amber
   if (tone === 'warning') {
     if (theme === 'dark') {
-      return { bg: 'rgba(217, 119, 6, 0.12)', border: 'rgba(251, 191, 36, 0.3)', titleColor: '#FBBF24', bodyColor };
+      return { bg: 'rgba(251, 191, 36, 0.075)', border: 'rgba(251, 191, 36, 0.28)', titleColor: '#FBBF24', bodyColor };
     }
     if (theme === 'sepia') {
-      return { bg: '#F8EEDC', border: '#E0C799', titleColor: '#B45309', bodyColor };
+      return { bg: 'rgba(180, 83, 9, 0.06)', border: '#E0C799', titleColor: '#B45309', bodyColor };
     }
-    return { bg: '#FFFBEB', border: '#FDE68A', titleColor: '#B45309', bodyColor };
+    return { bg: 'rgba(217, 119, 6, 0.055)', border: '#FDE68A', titleColor: '#B45309', bodyColor };
   }
 
   // Tip — Emerald
   if (tone === 'tip') {
     if (theme === 'dark') {
-      return { bg: 'rgba(5, 150, 105, 0.12)', border: 'rgba(52, 211, 153, 0.28)', titleColor: '#34D399', bodyColor };
+      return { bg: 'rgba(52, 211, 153, 0.07)', border: 'rgba(52, 211, 153, 0.26)', titleColor: '#34D399', bodyColor };
     }
     if (theme === 'sepia') {
-      return { bg: '#ECF4EA', border: '#BBD4B6', titleColor: '#047857', bodyColor };
+      return { bg: 'rgba(4, 120, 87, 0.05)', border: '#BBD4B6', titleColor: '#047857', bodyColor };
     }
-    return { bg: '#ECFDF5', border: '#A7F3D0', titleColor: '#047857', bodyColor };
+    return { bg: 'rgba(5, 150, 105, 0.05)', border: '#A7F3D0', titleColor: '#047857', bodyColor };
   }
 
   // Example / Case Study — Teal
   if (tone === 'example') {
     if (theme === 'dark') {
-      return { bg: 'rgba(13, 148, 136, 0.12)', border: 'rgba(45, 212, 191, 0.28)', titleColor: '#2DD4BF', bodyColor };
+      return { bg: 'rgba(45, 212, 191, 0.07)', border: 'rgba(45, 212, 191, 0.26)', titleColor: '#2DD4BF', bodyColor };
     }
     if (theme === 'sepia') {
-      return { bg: '#EAF4F2', border: '#B5D7D0', titleColor: '#0F766E', bodyColor };
+      return { bg: 'rgba(15, 118, 110, 0.05)', border: '#B5D7D0', titleColor: '#0F766E', bodyColor };
     }
-    return { bg: '#F0FDFA', border: '#99F6E4', titleColor: '#0F766E', bodyColor };
+    return { bg: 'rgba(13, 148, 136, 0.05)', border: '#99F6E4', titleColor: '#0F766E', bodyColor };
   }
 
   // Definition / Theorem / Formula — Violet
   if (tone === 'definition') {
     if (theme === 'dark') {
-      return { bg: 'rgba(124, 58, 237, 0.13)', border: 'rgba(167, 139, 250, 0.3)', titleColor: '#A78BFA', bodyColor };
+      return { bg: 'rgba(167, 139, 250, 0.08)', border: 'rgba(167, 139, 250, 0.28)', titleColor: '#A78BFA', bodyColor };
     }
     if (theme === 'sepia') {
-      return { bg: '#F2EEF7', border: '#D2C5E4', titleColor: '#6D28D9', bodyColor };
+      return { bg: 'rgba(109, 40, 217, 0.05)', border: '#D2C5E4', titleColor: '#6D28D9', bodyColor };
     }
-    return { bg: '#F5F3FF', border: '#DDD6FE', titleColor: '#6D28D9', bodyColor };
+    return { bg: 'rgba(124, 58, 237, 0.05)', border: '#DDD6FE', titleColor: '#6D28D9', bodyColor };
   }
 
   // Info / Activity / Steps — Sky
   if (tone === 'info') {
     if (theme === 'dark') {
-      return { bg: 'rgba(2, 132, 199, 0.12)', border: 'rgba(56, 189, 248, 0.28)', titleColor: '#38BDF8', bodyColor };
+      return { bg: 'rgba(56, 189, 248, 0.07)', border: 'rgba(56, 189, 248, 0.26)', titleColor: '#38BDF8', bodyColor };
     }
     if (theme === 'sepia') {
-      return { bg: '#ECF2F7', border: '#BDD3E5', titleColor: '#0369A1', bodyColor };
+      return { bg: 'rgba(3, 105, 161, 0.05)', border: '#BDD3E5', titleColor: '#0369A1', bodyColor };
     }
-    return { bg: '#F0F9FF', border: '#BAE6FD', titleColor: '#0369A1', bodyColor };
+    return { bg: 'rgba(2, 132, 199, 0.045)', border: '#BAE6FD', titleColor: '#0369A1', bodyColor };
   }
 
   // Note / Key Concept — Indigo
   if (tone === 'note') {
     if (theme === 'dark') {
-      return { bg: 'rgba(99, 102, 241, 0.12)', border: 'rgba(129, 140, 248, 0.3)', titleColor: '#818CF8', bodyColor };
+      return { bg: 'rgba(129, 140, 248, 0.075)', border: 'rgba(129, 140, 248, 0.28)', titleColor: '#818CF8', bodyColor };
     }
     if (theme === 'sepia') {
-      return { bg: '#EEF0F8', border: '#C5CCE6', titleColor: '#4338CA', bodyColor };
+      return { bg: 'rgba(67, 56, 202, 0.05)', border: '#C5CCE6', titleColor: '#4338CA', bodyColor };
     }
-    return { bg: '#EEF2FF', border: '#C7D2FE', titleColor: '#4338CA', bodyColor };
+    return { bg: 'rgba(67, 56, 202, 0.045)', border: '#C7D2FE', titleColor: '#4338CA', bodyColor };
   }
 
   return {
-    bg: 'var(--mr-surface-subtle)',
+    bg: pageBg,
     border: 'var(--mr-border)',
     titleColor: 'var(--mr-fg)',
     bodyColor,

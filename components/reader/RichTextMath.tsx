@@ -159,7 +159,7 @@ export function RichTextMath({
     if (buffer.trim()) blocks.push(buffer.trim());
 
     return blocks.map((para, pIdx) => (
-      <p key={`p-${pIdx}`} className={paragraphClassName || 'leading-[1.72]'}>
+      <p key={`p-${pIdx}`} className={paragraphClassName || 'leading-[1.44] sm:leading-[1.56]'}>
         {renderSegmentList(para, `p-${pIdx}`)}
       </p>
     ));
@@ -168,7 +168,7 @@ export function RichTextMath({
   if (!text || !rendered) return null;
 
   if (paragraphs) {
-    return <div className={className || 'space-y-3.5'}>{rendered}</div>;
+    return <div className={className || 'space-y-2.5 sm:space-y-3'}>{rendered}</div>;
   }
 
   return <span className={className}>{rendered}</span>;

@@ -7,6 +7,7 @@ import { Heading } from '@/components/atoms/Heading';
 import { Text } from '@/components/atoms/Text';
 import { SearchExperience } from '@/components/organisms/SearchExperience';
 import { JsonLdGraph } from '@/components/reader/RichMathServer';
+import { absoluteUrl } from '@/lib/seo/siteUrl';
 
 export const revalidate = 60;
 
@@ -35,13 +36,13 @@ export default async function SearchPage({
           {
             '@type': 'SearchResultsPage',
             name: 'Search MegaRead Textbooks',
-            url: 'https://megaread.app/search',
+            url: absoluteUrl('/search'),
           },
           {
             '@type': 'BreadcrumbList',
             itemListElement: [
-              { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://megaread.app/' },
-              { '@type': 'ListItem', position: 2, name: 'Search', item: 'https://megaread.app/search' },
+              { '@type': 'ListItem', position: 1, name: 'Home', item: absoluteUrl('/') },
+              { '@type': 'ListItem', position: 2, name: 'Search', item: absoluteUrl('/search') },
             ],
           },
         ]}

@@ -6,6 +6,7 @@ import { PageShell } from '@/components/templates/PageShell';
 import { Heading } from '@/components/atoms/Heading';
 import { Text } from '@/components/atoms/Text';
 import { Divider } from '@/components/atoms/Primitives';
+import { absoluteUrl } from '@/lib/seo/siteUrl';
 
 export const metadata: Metadata = {
   title: 'Terms of Service',
@@ -22,12 +23,12 @@ export default function TermsPage() {
     >
       <JsonLdGraph
         graph={[
-          { '@type': 'WebPage', name: 'MegaRead Terms of Service', url: 'https://megaread.app/terms' },
+          { '@type': 'WebPage', name: 'MegaRead Terms of Service', url: absoluteUrl('/terms') },
           {
             '@type': 'BreadcrumbList',
             itemListElement: [
-              { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://megaread.app/' },
-              { '@type': 'ListItem', position: 2, name: 'Terms', item: 'https://megaread.app/terms' },
+              { '@type': 'ListItem', position: 1, name: 'Home', item: absoluteUrl('/') },
+              { '@type': 'ListItem', position: 2, name: 'Terms', item: absoluteUrl('/terms') },
             ],
           },
         ]}

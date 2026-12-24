@@ -1,0 +1,48 @@
+# Firebase App Hosting configuration for Next.js 15 App Router SSR/ISR
+# Docs: https://firebase.google.com/docs/app-hosting/configure
+
+runConfig:
+  cpu: 1
+  memoryMiB: 512
+  concurrency: 80
+  minInstances: 0
+  maxInstances: 10
+
+env:
+  # Canonical HTTPS origin locked strictly to .web.app (or custom domain)
+  - variable: NEXT_PUBLIC_SITE_URL
+    value: https://mega-read.web.app
+    availability:
+      - BUILD
+      - RUNTIME
+
+  # Public Firebase client project & Firestore database ID
+  - variable: NEXT_PUBLIC_FIREBASE_PROJECT_ID
+    value: mega-read
+    availability:
+      - BUILD
+      - RUNTIME
+
+  - variable: NEXT_PUBLIC_FIREBASE_DATABASE_ID
+    value: ai-studio-9c66fc58-2215-4488-9bbd-6c9a27a2483e
+    availability:
+      - BUILD
+      - RUNTIME
+
+  # Optional: Google Search Console HTML meta tag verification code
+  - variable: NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION
+    value: ""
+    availability:
+      - BUILD
+      - RUNTIME
+
+  # Server-only secrets stored in Cloud Secret Manager (NEVER exposed to client bundles)
+  - variable: GEMINI_API_KEY
+    secret: GEMINI_API_KEY
+    availability:
+      - RUNTIME
+
+  - variable: REVALIDATE_WEBHOOK_SECRET
+    secret: REVALIDATE_WEBHOOK_SECRET
+    availability:
+      - RUNTIME

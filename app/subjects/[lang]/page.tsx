@@ -11,6 +11,7 @@ import { Heading } from '@/components/atoms/Heading';
 import { Text } from '@/components/atoms/Text';
 import { Divider } from '@/components/atoms/Primitives';
 import { SectionHeader } from '@/components/molecules/SectionHeader';
+import { absoluteUrl } from '@/lib/seo/siteUrl';
 
 export async function generateMetadata({
   params,
@@ -63,14 +64,14 @@ export default async function LanguageHubPage({
             '@type': 'CollectionPage',
             name: `${taxonomy.name} Textbooks`,
             inLanguage: taxonomy.langCode,
-            url: `https://megaread.app/subjects/${taxonomy.langCode}`,
+            url: absoluteUrl(`/subjects/${taxonomy.langCode}`),
           },
           {
             '@type': 'BreadcrumbList',
             itemListElement: [
-              { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://megaread.app/' },
-              { '@type': 'ListItem', position: 2, name: 'Subjects', item: 'https://megaread.app/subjects' },
-              { '@type': 'ListItem', position: 3, name: taxonomy.name, item: `https://megaread.app/subjects/${taxonomy.langCode}` },
+              { '@type': 'ListItem', position: 1, name: 'Home', item: absoluteUrl('/') },
+              { '@type': 'ListItem', position: 2, name: 'Subjects', item: absoluteUrl('/subjects') },
+              { '@type': 'ListItem', position: 3, name: taxonomy.name, item: absoluteUrl(`/subjects/${taxonomy.langCode}`) },
             ],
           },
         ]}

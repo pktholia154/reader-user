@@ -10,6 +10,7 @@ import { Heading } from '@/components/atoms/Heading';
 import { Text } from '@/components/atoms/Text';
 import { Divider } from '@/components/atoms/Primitives';
 import { SectionHeader } from '@/components/molecules/SectionHeader';
+import { absoluteUrl } from '@/lib/seo/siteUrl';
 
 export async function generateMetadata({
   params,
@@ -69,15 +70,15 @@ export default async function SubcategoryHubPage({
             '@type': 'CollectionPage',
             name: sub.name,
             description: sub.seoDesc,
-            url: `https://megaread.app/subjects/${lang}/${categorySlug}/${subcategorySlug}`,
+            url: absoluteUrl(`/subjects/${lang}/${categorySlug}/${subcategorySlug}`),
           },
           {
             '@type': 'BreadcrumbList',
             itemListElement: [
-              { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://megaread.app/' },
-              { '@type': 'ListItem', position: 2, name: taxonomy.name, item: `https://megaread.app/subjects/${lang}` },
-              { '@type': 'ListItem', position: 3, name: category.name, item: `https://megaread.app/subjects/${lang}/${categorySlug}` },
-              { '@type': 'ListItem', position: 4, name: sub.name, item: `https://megaread.app/subjects/${lang}/${categorySlug}/${subcategorySlug}` },
+              { '@type': 'ListItem', position: 1, name: 'Home', item: absoluteUrl('/') },
+              { '@type': 'ListItem', position: 2, name: taxonomy.name, item: absoluteUrl(`/subjects/${lang}`) },
+              { '@type': 'ListItem', position: 3, name: category.name, item: absoluteUrl(`/subjects/${lang}/${categorySlug}`) },
+              { '@type': 'ListItem', position: 4, name: sub.name, item: absoluteUrl(`/subjects/${lang}/${categorySlug}/${subcategorySlug}`) },
             ],
           },
         ]}

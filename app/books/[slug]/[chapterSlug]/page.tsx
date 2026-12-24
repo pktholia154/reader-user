@@ -6,12 +6,14 @@ import { getChapterPayload, lookupRedirect } from '@/lib/data/catalog-service';
 import { MicroBlockRenderer } from '@/components/reader/MicroBlockRenderer';
 import { ReaderShell } from '@/components/reader/ReaderShell';
 import { SummativeQuizEngine } from '@/components/reader/SummativeQuizEngine';
+import { ChapterSectionTabs } from '@/components/reader/ChapterSectionTabs';
 import { JsonLdGraph } from '@/components/reader/RichMathServer';
 import { headingAnchorId } from '@/lib/reader/themeAndSvg';
 import type { NormalizedMcq } from '@/lib/reader/normalizeChapter';
 import { Breadcrumb } from '@/components/molecules/Breadcrumb';
 import { Heading } from '@/components/atoms/Heading';
 import { Text } from '@/components/atoms/Text';
+import { absoluteUrl } from '@/lib/seo/siteUrl';
 
 export const revalidate = 60;
 
@@ -32,6 +34,13 @@ export async function generateMetadata({
     alternates: { canonical: chapter.canonicalPath },
     openGraph: {
       type: 'article',
+      url: absoluteUrl(chapter.canonicalPath),
+      title: `${chapter.title} · ${book.title}`,
+      description: chapter.summary || book.shortDescription,
+      images: [`/api/og/book/${book.slug}`],
+    },
+    twitter: {
+      card: 'summary_large_image',
       title: `${chapter.title} · ${book.title}`,
       description: chapter.summary || book.shortDescription,
       images: [`/api/og/book/${book.slug}`],
@@ -110,27 +119,27 @@ export default async function ChapterReaderPage({
             isPartOf: {
               '@type': 'Book',
               name: book.title,
-              url: `https://megaread.app${book.canonicalPath}`,
+              url: absoluteUrl(book.canonicalPath),
             },
             educationalUse: 'Self-study and summative assessment',
             isAccessibleForFree: chapter.isFreePreview,
-            url: `https://megaread.app${chapter.canonicalPath}`,
+            url: absoluteUrl(chapter.canonicalPath),
           },
           {
             '@type': 'BreadcrumbList',
             itemListElement: [
-              { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://megaread.app/' },
+              { '@type': 'ListItem', position: 1, name: 'Home', item: absoluteUrl('/') },
               {
                 '@type': 'ListItem',
                 position: 2,
                 name: book.title,
-                item: `https://megaread.app${book.canonicalPath}`,
+                item: absoluteUrl(book.canonicalPath),
               },
               {
                 '@type': 'ListItem',
                 position: 3,
                 name: `Chapter ${chapter.paddedNum}: ${chapter.title}`,
-                item: `https://megaread.app${chapter.canonicalPath}`,
+                item: absoluteUrl(chapter.canonicalPath),
               },
             ],
           },
@@ -145,59 +154,67 @@ export default async function ChapterReaderPage({
         prevChapter={prevChapter}
         nextChapter={nextChapter}
       >
-        <header className="mb-7 border-b border-[var(--mr-border)] pb-6 text-start">
-          <Breadcrumb
-            LinkComponent={Link}
-            items={[
-              { label: 'Home', href: '/' },
-              { label: book.title, href: book.canonicalPath },
-              { label: `Ch ${chapter.paddedNum}` },
-            ]}
-          />
+        <header className="mb-5 border-b border-[var(--mr-border)] pb-4 text-start sm:mb-7 sm:pb-6">
+          <div className="px-3 sm:px-0">
+            <Breadcrumb
+              LinkComponent={Link}
+              items={[
+                { label: 'Home', href: '/' },
+                { label: book.title, href: book.canonicalPath },
+                { label: `Ch ${chapter.paddedNum}` },
+              ]}
+            />
 
-          <Text size="xs" tone="accent" weight="semibold" className="mt-4 font-mono tabular-nums uppercase tracking-wider">
-            Chapter {chapter.paddedNum} · {book.categoryName} · {chapter.estReadMins} min
-          </Text>
-          <Heading as="h1" scale="3xl" className="mt-1.5">
-            {chapter.title}
-          </Heading>
-          <Text size="xs" tone="muted" className="mt-2 font-mono tabular-nums">
-            By{' '}
-            <Link
-              href={`/authors/${book.authorSlug}`}
-              className="font-sans font-semibold text-[var(--mr-fg)] hover:text-[var(--mr-accent)] hover:underline"
-            >
-              {book.author}
-            </Link>{' '}
-            · {normalizedQuestions.length} Questions
-          </Text>
+            <Text size="xs" tone="accent" weight="semibold" className="mt-3 font-mono tabular-nums uppercase tracking-wider sm:mt-4">
+              Chapter {chapter.paddedNum} · {book.categoryName} · {chapter.estReadMins} min
+            </Text>
+            <Heading as="h1" scale="3xl" className="mt-1">
+              {chapter.title}
+            </Heading>
+            <Text size="xs" tone="muted" className="mt-1.5 font-mono tabular-nums sm:mt-2">
+              By{' '}
+              <Link
+                href={`/authors/${book.authorSlug}`}
+                className="font-sans font-semibold text-[var(--mr-fg)] hover:text-[var(--mr-accent)] hover:underline"
+              >
+                {book.author}
+              </Link>{' '}
+              · {normalizedQuestions.length} Questions
+            </Text>
+          </div>
 
           {chapter.summary && (
-            <div className="mt-5 rounded-xl border border-[var(--mr-accent-border)] bg-[var(--mr-accent-soft)] px-4 py-3.5 sm:px-5">
+            <div className="mt-4 rounded-none border-x-0 border-y border-[var(--mr-accent-border)] bg-[var(--mr-accent-soft)] px-3 py-2.5 sm:mt-5 sm:rounded-xl sm:border sm:px-5 sm:py-3.5">
               <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--mr-accent)]">
                 Chapter Overview
               </p>
-              <p className="mt-1 text-[var(--mr-text-sm)] leading-[1.6] text-[var(--mr-fg)]">
+              <p className="mt-1 text-[var(--mr-text-sm)] leading-[1.44] text-[var(--mr-fg)] sm:leading-[1.54]">
                 {chapter.summary}
               </p>
             </div>
           )}
         </header>
 
-        <MicroBlockRenderer
-          blocks={payload.blocks}
-          normalizedBlocks={normalizedBlocks}
-          chapterKey={`${book.id}_${chapter.paddedNum}`}
-        />
-
-        <SummativeQuizEngine
-          bookId={book.id}
-          bookSlug={book.slug}
-          bookTitle={book.title}
-          paddedNum={chapter.paddedNum}
-          chapterSlug={chapter.fullSlug}
-          chapterTitle={chapter.title}
-          questions={normalizedQuestions}
+        <ChapterSectionTabs
+          questionCount={normalizedQuestions.length}
+          section1={
+            <MicroBlockRenderer
+              blocks={payload.blocks}
+              normalizedBlocks={normalizedBlocks}
+              chapterKey={`${book.id}_${chapter.paddedNum}`}
+            />
+          }
+          section2={
+            <SummativeQuizEngine
+              bookId={book.id}
+              bookSlug={book.slug}
+              bookTitle={book.title}
+              paddedNum={chapter.paddedNum}
+              chapterSlug={chapter.fullSlug}
+              chapterTitle={chapter.title}
+              questions={normalizedQuestions}
+            />
+          }
         />
       </ReaderShell>
     </>

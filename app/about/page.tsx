@@ -6,6 +6,7 @@ import { PageShell } from '@/components/templates/PageShell';
 import { Heading } from '@/components/atoms/Heading';
 import { Text } from '@/components/atoms/Text';
 import { Divider } from '@/components/atoms/Primitives';
+import { absoluteUrl } from '@/lib/seo/siteUrl';
 
 export const metadata: Metadata = {
   title: 'About MegaRead',
@@ -23,12 +24,12 @@ export default function AboutPage() {
     >
       <JsonLdGraph
         graph={[
-          { '@type': 'WebPage', name: 'About MegaRead', url: 'https://megaread.app/about' },
+          { '@type': 'WebPage', name: 'About MegaRead', url: absoluteUrl('/about') },
           {
             '@type': 'BreadcrumbList',
             itemListElement: [
-              { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://megaread.app/' },
-              { '@type': 'ListItem', position: 2, name: 'About', item: 'https://megaread.app/about' },
+              { '@type': 'ListItem', position: 1, name: 'Home', item: absoluteUrl('/') },
+              { '@type': 'ListItem', position: 2, name: 'About', item: absoluteUrl('/about') },
             ],
           },
         ]}

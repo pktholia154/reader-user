@@ -1,8 +1,13 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronDown, Copy, Eye, EyeOff, RotateCcw } from 'lucide-react';
 import { useReader } from '@/components/providers/ReaderProvider';
+import {
+  buildIframeThemeTokens,
+  injectHtml5ThemeBridge,
+  type ReaderTheme,
+} from '@/lib/reader/themeAndSvg';
 
 export function FlashcardIsland({ frontHtml, backHtml }: { frontHtml: string; backHtml: string }) {
   const [flipped, setFlipped] = useState(false);
@@ -173,27 +178,28 @@ export function Html5SimulationIsland({
 }) {
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const { theme } = useReader();
+  const srcDoc = useMemo(() => injectHtml5ThemeBridge(html), [html]);
 
-  const sendThemeTokens = () => {
+  const sendThemeTokens = (overrideTheme?: ReaderTheme) => {
     const win = iframeRef.current?.contentWindow;
-    if (!win || typeof document === 'undefined') return;
-    const styles = getComputedStyle(document.documentElement);
-    const tokens = {
-      bg: styles.getPropertyValue('--mr-bg').trim(),
-      surface: styles.getPropertyValue('--mr-surface').trim(),
-      surface2: styles.getPropertyValue('--mr-surface-2').trim(),
-      border: styles.getPropertyValue('--mr-border').trim(),
-      fg: styles.getPropertyValue('--mr-fg').trim(),
-      muted: styles.getPropertyValue('--mr-muted').trim(),
-      accent: styles.getPropertyValue('--mr-accent').trim(),
-      accent2: styles.getPropertyValue('--mr-accent-2').trim(),
-    };
-    win.postMessage({ type: 'mr:theme', theme, tokens }, '*');
+    if (!win) return;
+    const activeTheme = overrideTheme || theme;
+    win.postMessage(
+      {
+        type: 'mr:theme',
+        theme: activeTheme,
+        tokens: buildIframeThemeTokens(activeTheme),
+      },
+      '*'
+    );
   };
 
   useEffect(() => {
-    sendThemeTokens();
-    const listener = () => sendThemeTokens();
+    sendThemeTokens(theme);
+    const listener = (e: Event) => {
+      const detail = (e as CustomEvent<{ theme?: ReaderTheme }>).detail;
+      sendThemeTokens(detail?.theme || theme);
+    };
     window.addEventListener('mr:themechange', listener);
     return () => window.removeEventListener('mr:themechange', listener);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -210,10 +216,10 @@ export function Html5SimulationIsland({
         title={title}
         sandbox="allow-scripts"
         loading="lazy"
-        srcDoc={html}
-        onLoad={sendThemeTokens}
-        style={{ height: `${Math.max(260, height)}px` }}
-        className="w-full border-0 bg-[var(--mr-surface)]"
+        srcDoc={srcDoc}
+        onLoad={() => sendThemeTokens(theme)}
+        style={{ height: `${Math.max(260, height)}px`, background: 'transparent' }}
+        className="w-full border-0 bg-transparent"
       />
       {caption && (
         <figcaption className="border-t border-[var(--mr-hairline)] px-4 py-2.5 text-[var(--mr-text-xs)] text-[var(--mr-muted)]">

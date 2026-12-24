@@ -1,4 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
+import {
+  getCanonicalHost,
+  getSiteUrl,
+  isAlternateFirebaseHost,
+  isNonProdOrPreviewHost,
+} from '@/lib/seo/siteUrl';
 
 const PRIVATE_PREFIXES = [
   '/dashboard',
@@ -19,16 +25,39 @@ const ARCHIVED_PATHS = new Set<string>([
 ]);
 
 export function middleware(req: NextRequest) {
-  const { pathname, hostname } = req.nextUrl;
+  const { pathname, search, hostname } = req.nextUrl;
+  const forwardedHost = (req.headers.get('x-forwarded-host') || req.headers.get('host') || hostname)
+    .split(',')[0]
+    .trim()
+    .split(':')[0]
+    .toLowerCase();
 
-  // Canonical trailing-slash normalization (single-hop 301)
-  if (pathname.length > 1 && pathname.endsWith('/') && !pathname.startsWith('/api/')) {
+  const canonicalOrigin = getSiteUrl();
+  const canonicalHost = getCanonicalHost();
+  const cleanPathname =
+    pathname.length > 1 && pathname.endsWith('/') && !pathname.startsWith('/api/')
+      ? pathname.slice(0, -1)
+      : pathname;
+
+  // 1. Lock canonical to .web.app / primary domain:
+  // Single-hop 301 redirect from *.firebaseapp.com or www.<canonical> to canonical HTTPS origin.
+  const isAlternateDomain =
+    (isAlternateFirebaseHost(forwardedHost) && forwardedHost !== canonicalHost) ||
+    forwardedHost === `www.${canonicalHost}`;
+
+  if (isAlternateDomain && !pathname.startsWith('/api/')) {
+    const targetPath = EDGE_REDIRECTS[cleanPathname.toLowerCase()] || cleanPathname;
+    return NextResponse.redirect(`${canonicalOrigin}${targetPath}${search}`, 301);
+  }
+
+  // 2. Canonical trailing-slash normalization (single-hop 301)
+  if (cleanPathname !== pathname) {
     const url = req.nextUrl.clone();
-    url.pathname = pathname.slice(0, -1);
+    url.pathname = cleanPathname;
     return NextResponse.redirect(url, 301);
   }
 
-  // Exact single-hop 301 redirect for superseded slugs
+  // 3. Exact single-hop 301 redirect for superseded slugs
   const normalizedPath = pathname.toLowerCase();
   const redirectTarget = EDGE_REDIRECTS[normalizedPath];
   if (redirectTarget) {
@@ -37,7 +66,7 @@ export function middleware(req: NextRequest) {
     return NextResponse.redirect(url, 301);
   }
 
-  // Exact HTTP 410 Gone for retired/archived editions
+  // 4. Exact HTTP 410 Gone for retired/archived editions
   if (ARCHIVED_PATHS.has(normalizedPath)) {
     return new NextResponse(
       `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><title>410 Gone · MegaRead</title></head><body style="font-family:system-ui,sans-serif;max-width:600px;margin:5rem auto;padding:0 1.5rem;color:#171a1f;background:#f8f7f3"><h1>410 Gone — Edition Permanently Archived</h1><p>This edition has been superseded in the MegaRead academic catalog.</p><p><a href="/explore">Browse Current Textbooks</a></p></body></html>`,
@@ -54,11 +83,8 @@ export function middleware(req: NextRequest) {
 
   const res = NextResponse.next();
 
-  // Staging / preview host protection (Pillar 2)
-  const isNonProdHost =
-    hostname.endsWith('.run.app') ||
-    hostname === 'localhost' ||
-    hostname === '127.0.0.1';
+  // 5. Staging, preview channel (--*.web.app), *.run.app, *.firebaseapp.com & private route protection
+  const isNonProdHost = isNonProdOrPreviewHost(forwardedHost);
   const isPrivateWorkspace = PRIVATE_PREFIXES.some(
     (p) => pathname === p || pathname.startsWith(`${p}/`)
   );
@@ -67,9 +93,10 @@ export function middleware(req: NextRequest) {
     res.headers.set('X-Robots-Tag', 'noindex, nofollow');
   }
 
-  // Standard security headers (preserving iframe preview compatibility)
+  // 6. Standard security headers (preserving AI Studio iframe compatibility)
   res.headers.set('X-Content-Type-Options', 'nosniff');
   res.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
 
   return res;
 }

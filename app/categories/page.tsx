@@ -7,6 +7,7 @@ import { Heading } from '@/components/atoms/Heading';
 import { Text } from '@/components/atoms/Text';
 import { CategoriesBrowser } from '@/components/organisms/CategoriesBrowser';
 import { JsonLdGraph } from '@/components/reader/RichMathServer';
+import { absoluteUrl } from '@/lib/seo/siteUrl';
 
 export const revalidate = 60;
 
@@ -32,13 +33,13 @@ export default async function CategoriesPage() {
           {
             '@type': 'CollectionPage',
             name: 'MegaRead Categories',
-            url: 'https://megaread.app/categories',
+            url: absoluteUrl('/categories'),
           },
           {
             '@type': 'BreadcrumbList',
             itemListElement: [
-              { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://megaread.app/' },
-              { '@type': 'ListItem', position: 2, name: 'Categories', item: 'https://megaread.app/categories' },
+              { '@type': 'ListItem', position: 1, name: 'Home', item: absoluteUrl('/') },
+              { '@type': 'ListItem', position: 2, name: 'Categories', item: absoluteUrl('/categories') },
             ],
           },
         ]}

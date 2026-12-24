@@ -6,6 +6,7 @@ import { PageShell } from '@/components/templates/PageShell';
 import { Heading } from '@/components/atoms/Heading';
 import { Text } from '@/components/atoms/Text';
 import { Divider } from '@/components/atoms/Primitives';
+import { absoluteUrl } from '@/lib/seo/siteUrl';
 
 export const metadata: Metadata = {
   title: 'Privacy Policy',
@@ -23,12 +24,12 @@ export default function PrivacyPage() {
     >
       <JsonLdGraph
         graph={[
-          { '@type': 'WebPage', name: 'MegaRead Privacy Policy', url: 'https://megaread.app/privacy' },
+          { '@type': 'WebPage', name: 'MegaRead Privacy Policy', url: absoluteUrl('/privacy') },
           {
             '@type': 'BreadcrumbList',
             itemListElement: [
-              { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://megaread.app/' },
-              { '@type': 'ListItem', position: 2, name: 'Privacy', item: 'https://megaread.app/privacy' },
+              { '@type': 'ListItem', position: 1, name: 'Home', item: absoluteUrl('/') },
+              { '@type': 'ListItem', position: 2, name: 'Privacy', item: absoluteUrl('/privacy') },
             ],
           },
         ]}

@@ -74,10 +74,14 @@ const CALLOUT_DEFAULTS: Record<string, { label: string; Icon: IconComponent }> =
   callout: { label: 'Key Concept', Icon: Info },
 };
 
-function Caption({ text }: { text?: string }) {
+function Caption({ text, padMobile = false }: { text?: string; padMobile?: boolean }) {
   if (!text) return null;
   return (
-    <figcaption className="mt-2 text-xs leading-relaxed text-[var(--mr-muted)]">
+    <figcaption
+      className={`mt-1.5 text-xs leading-[1.4] text-[var(--mr-muted)] sm:leading-[1.5] ${
+        padMobile ? 'px-3 sm:px-0' : ''
+      }`}
+    >
       <RichTextMath text={text} />
     </figcaption>
   );
@@ -89,7 +93,7 @@ function BlockTopHeader({
   iconColor,
   titleColor,
   rightSlot,
-  className = 'mb-2.5',
+  className = 'mb-2',
 }: {
   Icon: IconComponent;
   title?: string;
@@ -100,20 +104,16 @@ function BlockTopHeader({
 }) {
   if (!title && !rightSlot) return null;
   return (
-    <div className={`flex items-start justify-between gap-3 ${className}`}>
-      <div className="flex min-w-0 items-start gap-2.5">
+    <div className={`flex items-start justify-between gap-2.5 ${className}`}>
+      <div
+        className="min-w-0 flex-1 text-sm font-semibold leading-[1.35]"
+        style={{ color: titleColor || 'var(--mr-fg)' }}
+      >
         <Icon
-          className="mt-[2px] h-4 w-4 shrink-0"
+          className="me-1.5 inline-block h-4 w-4 align-[-3px]"
           style={{ color: iconColor || 'var(--mr-accent)' }}
         />
-        {title && (
-          <div
-            className="min-w-0 text-sm font-semibold leading-snug"
-            style={{ color: titleColor || 'var(--mr-fg)' }}
-          >
-            <RichTextMath text={title} />
-          </div>
-        )}
+        {title && <RichTextMath text={title} />}
       </div>
       {rightSlot && <div className="shrink-0">{rightSlot}</div>}
     </div>
@@ -125,11 +125,13 @@ function CodeBlock({
   lang,
   stdout,
   caption,
+  compact = false,
 }: {
   code: string;
   lang?: string;
   stdout?: string[];
   caption?: string;
+  compact?: boolean;
 }) {
   const [copied, setCopied] = useState(false);
 
@@ -145,20 +147,26 @@ function CodeBlock({
 
   return (
     <figure>
-      <div className="overflow-hidden rounded-[13px] border border-slate-800 bg-[#0f172a] text-slate-100">
-        <div className="flex items-start justify-between border-b border-slate-800 px-4 py-2.5 text-xs">
-          <span className="inline-flex items-start gap-2 font-mono text-slate-300">
-            <Terminal className="mt-[1px] h-3.5 w-3.5 shrink-0 text-sky-400" aria-hidden="true" />
-            <span>{lang || 'code'}</span>
+      <div
+        className={`overflow-hidden border-[var(--mr-border)] bg-[var(--mr-bg)] text-[var(--mr-fg)] ${
+          compact
+            ? 'rounded-xl border'
+            : 'rounded-none border-x-0 border-y sm:rounded-[13px] sm:border'
+        }`}
+      >
+        <div className="flex items-center justify-between border-b border-[var(--mr-border)] px-3 py-2 text-xs sm:px-4">
+          <span className="font-mono font-semibold text-[var(--mr-fg)]">
+            <Terminal className="me-1.5 inline-block h-3.5 w-3.5 align-[-2px] text-[var(--mr-accent)]" aria-hidden="true" />
+            {lang || 'code'}
           </span>
           <button
             type="button"
             onClick={handleCopy}
-            className="inline-flex items-center gap-1.5 rounded-md border border-slate-700 bg-slate-800/80 px-2.5 py-1 text-[11px] font-medium text-slate-200 transition-colors hover:bg-slate-700"
+            className="inline-flex items-center gap-1.5 rounded-md border border-[var(--mr-border)] bg-[var(--mr-bg)] px-2.5 py-1 text-[11px] font-medium text-[var(--mr-fg)] transition-colors hover:border-[var(--mr-accent)]"
           >
             {copied ? (
               <>
-                <Check className="h-3 w-3 text-emerald-400" aria-hidden="true" />
+                <Check className="h-3 w-3 text-[var(--mr-success)]" aria-hidden="true" />
                 Copied
               </>
             ) : (
@@ -169,24 +177,30 @@ function CodeBlock({
             )}
           </button>
         </div>
-        <pre className="overflow-x-auto px-4 py-3.5 font-mono text-[12.5px] leading-relaxed sm:text-[13px]">
+        <pre className="overflow-x-auto px-3 py-2.5 font-mono text-[12.5px] leading-[1.48] sm:px-4 sm:py-3.5 sm:text-[13px] sm:leading-[1.58]">
           <code>{code}</code>
         </pre>
         {stdout && stdout.length > 0 && (
-          <div className="border-t border-slate-800 bg-[#090d16] px-4 py-3">
-            <p className="mb-1 text-[11px] font-medium text-slate-400">Output</p>
-            <pre className="overflow-x-auto font-mono text-xs leading-relaxed text-emerald-300">
+          <div className="border-t border-[var(--mr-border)] bg-[var(--mr-bg)] px-3 py-2.5 sm:px-4 sm:py-3">
+            <p className="mb-1 font-mono text-[11px] font-semibold text-[var(--mr-muted)]">Output</p>
+            <pre className="overflow-x-auto font-mono text-xs leading-[1.46] text-[var(--mr-accent-2)] sm:leading-[1.55]">
               <code>{stdout.join('\n')}</code>
             </pre>
           </div>
         )}
       </div>
-      <Caption text={caption} />
+      <Caption text={caption} padMobile={!compact} />
     </figure>
   );
 }
 
-function FlashcardBlock({ block }: { block: NormalizedMicroBlock }) {
+function FlashcardBlock({
+  block,
+  compact = false,
+}: {
+  block: NormalizedMicroBlock;
+  compact?: boolean;
+}) {
   const pairs = block.pairs && block.pairs.length > 0
     ? block.pairs
     : [{ key: block.sub || block.t || 'Prompt', value: block.t || block.c || '' }];
@@ -195,9 +209,11 @@ function FlashcardBlock({ block }: { block: NormalizedMicroBlock }) {
   return (
     <figure>
       {block.sub && block.pairs && block.pairs.length > 0 && (
-        <BlockTopHeader Icon={Layers} title={block.sub} />
+        <div className={compact ? '' : 'px-3 sm:px-0'}>
+          <BlockTopHeader Icon={Layers} title={block.sub} />
+        </div>
       )}
-      <div className="grid gap-3">
+      <div className="grid gap-2.5">
         {pairs.map((pair, idx) => {
           const isFlipped = Boolean(flippedMap[idx]);
           return (
@@ -206,53 +222,67 @@ function FlashcardBlock({ block }: { block: NormalizedMicroBlock }) {
               type="button"
               onClick={() => setFlippedMap((p) => ({ ...p, [idx]: !p[idx] }))}
               aria-pressed={isFlipped}
-              className="w-full cursor-pointer rounded-[13px] border border-[var(--mr-border)] bg-[var(--mr-surface)] px-5 py-4 text-start transition-colors hover:border-[var(--mr-accent)]"
+              className={`w-full cursor-pointer border-[var(--mr-accent-border)] bg-[var(--mr-accent-soft)] px-3 py-3 text-start transition-colors hover:border-[var(--mr-accent)] sm:px-5 sm:py-3.5 ${
+                compact
+                  ? 'rounded-xl border'
+                  : 'rounded-none border-x-0 border-y sm:rounded-[13px] sm:border'
+              }`}
             >
-              <div className="mb-2 flex items-start justify-between gap-2 text-xs text-[var(--mr-muted)]">
-                <span className="inline-flex items-start gap-2 font-semibold text-[var(--mr-accent)]">
-                  <Layers className="mt-[1px] h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span>
-                    {isFlipped ? 'Answer' : 'Flashcard Prompt'}
-                    {pair.meta ? ` · ${pair.meta}` : ''}
-                  </span>
+              <div className="mb-1.5 flex items-center justify-between gap-2 text-xs text-[var(--mr-muted)]">
+                <span className="font-semibold text-[var(--mr-accent)]">
+                  <Layers className="me-1.5 inline-block h-3.5 w-3.5 align-[-2px]" aria-hidden="true" />
+                  {isFlipped ? 'Answer' : 'Flashcard Prompt'}
+                  {pair.meta ? ` · ${pair.meta}` : ''}
                 </span>
                 <span className="inline-flex shrink-0 items-center gap-1">
                   <RotateCcw className="h-3 w-3" aria-hidden="true" />
                   Tap to flip
                 </span>
               </div>
-              <div className="text-[0.96em] leading-relaxed text-[var(--mr-fg)]">
+              <div className="text-[0.96em] leading-[1.44] text-[var(--mr-fg)] sm:leading-[1.56]">
                 <RichTextMath text={isFlipped ? pair.value : pair.key} paragraphs />
               </div>
             </button>
           );
         })}
       </div>
-      <Caption text={block.c} />
+      <Caption text={block.c} padMobile={!compact} />
     </figure>
   );
 }
 
-function RevealBlock({ block }: { block: NormalizedMicroBlock }) {
+function RevealBlock({
+  block,
+  compact = false,
+}: {
+  block: NormalizedMicroBlock;
+  compact?: boolean;
+}) {
   const pairs = block.pairs && block.pairs.length > 0
     ? block.pairs
     : [{ key: block.sub || 'Check your understanding', value: block.t || '' }];
   const [openMap, setOpenMap] = useState<Record<number, boolean>>({});
 
   return (
-    <figure className="rounded-[13px] border border-[var(--mr-border)] bg-[var(--mr-surface)] px-5 py-4">
+    <figure
+      className={`border-[var(--mr-border)] bg-[var(--mr-bg)] px-3 py-3 sm:px-5 sm:py-4 ${
+        compact
+          ? 'rounded-xl border'
+          : 'rounded-none border-x-0 border-y sm:rounded-[13px] sm:border'
+      }`}
+    >
       <BlockTopHeader
         Icon={Eye}
         title={block.sub || 'Self-Check Reveal'}
-        className="mb-3"
+        className="mb-2.5"
       />
       <div className="divide-y divide-[var(--mr-border)]">
         {pairs.map((pair, idx) => {
           const isOpen = Boolean(openMap[idx]);
           return (
-            <div key={idx} className="py-3 first:pt-0 last:pb-0">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0 flex-1 text-[0.95em] font-medium text-[var(--mr-fg)]">
+            <div key={idx} className="py-2.5 first:pt-0 last:pb-0">
+              <div className="flex flex-wrap items-start justify-between gap-2.5">
+                <div className="min-w-0 flex-1 text-[0.95em] font-medium leading-[1.42] text-[var(--mr-fg)] sm:leading-[1.52]">
                   <RichTextMath text={pair.key} />
                   {pair.meta && (
                     <p className="mt-0.5 text-xs font-normal text-[var(--mr-muted)]">
@@ -264,7 +294,7 @@ function RevealBlock({ block }: { block: NormalizedMicroBlock }) {
                   type="button"
                   onClick={() => setOpenMap((p) => ({ ...p, [idx]: !p[idx] }))}
                   aria-expanded={isOpen}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[var(--mr-border)] bg-[var(--mr-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--mr-accent)] transition-colors hover:bg-[var(--mr-surface-2)]"
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[var(--mr-accent-border)] bg-[var(--mr-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--mr-accent)] transition-colors hover:border-[var(--mr-accent)]"
                 >
                   {isOpen ? (
                     <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
@@ -275,7 +305,7 @@ function RevealBlock({ block }: { block: NormalizedMicroBlock }) {
                 </button>
               </div>
               {isOpen && (
-                <div className="mt-3 rounded-lg bg-[var(--mr-surface-2)]/70 px-3.5 py-2.5 text-[0.92em] leading-relaxed text-[var(--mr-fg)]">
+                <div className="mt-2.5 rounded-lg border border-[var(--mr-border)] bg-[var(--mr-bg)] px-3 py-2 text-[0.92em] leading-[1.44] text-[var(--mr-fg)] sm:px-3.5 sm:py-2.5 sm:leading-[1.54]">
                   <RichTextMath text={pair.value} paragraphs />
                 </div>
               )}
@@ -288,13 +318,25 @@ function RevealBlock({ block }: { block: NormalizedMicroBlock }) {
   );
 }
 
-function AccordionBlock({ block }: { block: NormalizedMicroBlock }) {
+function AccordionBlock({
+  block,
+  compact = false,
+}: {
+  block: NormalizedMicroBlock;
+  compact?: boolean;
+}) {
   const pairs = block.pairs || [];
   const [openMap, setOpenMap] = useState<Record<number, boolean>>({});
 
   return (
-    <figure className="overflow-hidden rounded-[13px] border border-[var(--mr-border)] bg-[var(--mr-surface)]">
-      <div className="border-b border-[var(--mr-border)] bg-[var(--mr-surface-2)]/50 px-5 py-2.5">
+    <figure
+      className={`overflow-hidden border-[var(--mr-border)] bg-[var(--mr-bg)] ${
+        compact
+          ? 'rounded-xl border'
+          : 'rounded-none border-x-0 border-y sm:rounded-[13px] sm:border'
+      }`}
+    >
+      <div className="border-b border-[var(--mr-border)] bg-[var(--mr-bg)] px-3 py-2 sm:px-5 sm:py-2.5">
         <BlockTopHeader
           Icon={ChevronsUpDown}
           title={block.sub || 'Details'}
@@ -310,7 +352,7 @@ function AccordionBlock({ block }: { block: NormalizedMicroBlock }) {
                 type="button"
                 onClick={() => setOpenMap((p) => ({ ...p, [idx]: !p[idx] }))}
                 aria-expanded={isOpen}
-                className="flex w-full items-start justify-between gap-3 px-5 py-3 text-start text-sm font-medium text-[var(--mr-fg)] transition-colors hover:bg-[var(--mr-surface-2)]/40"
+                className="flex w-full items-start justify-between gap-2.5 px-3 py-2.5 text-start text-sm font-medium leading-[1.38] text-[var(--mr-fg)] transition-colors hover:text-[var(--mr-accent)] sm:px-5 sm:py-3"
               >
                 <span className="min-w-0 flex-1">
                   <RichTextMath text={pair.key} />
@@ -328,7 +370,7 @@ function AccordionBlock({ block }: { block: NormalizedMicroBlock }) {
                 />
               </button>
               {isOpen && (
-                <div className="border-t border-[var(--mr-border)]/60 bg-[var(--mr-bg)]/60 px-5 py-3.5 text-[0.93em] leading-relaxed text-[var(--mr-fg)]">
+                <div className="border-t border-[var(--mr-border)]/70 bg-[var(--mr-bg)] px-3 py-2.5 text-[0.93em] leading-[1.44] text-[var(--mr-fg)] sm:px-5 sm:py-3 sm:leading-[1.54]">
                   <RichTextMath text={pair.value} paragraphs />
                 </div>
               )}
@@ -336,7 +378,7 @@ function AccordionBlock({ block }: { block: NormalizedMicroBlock }) {
           );
         })}
       </div>
-      <Caption text={block.c} />
+      <Caption text={block.c} padMobile={!compact} />
     </figure>
   );
 }
@@ -371,8 +413,16 @@ export function MicroBlockRendererV2({
     />
   );
 
+  const prosePad = compact ? '' : 'px-3 sm:px-0';
+  const boxEdge = compact
+    ? 'rounded-xl border'
+    : 'rounded-none border-x-0 border-y sm:rounded-[13px] sm:border';
+  const accentBoxEdge = compact
+    ? 'rounded-xl border'
+    : 'rounded-none border-x-0 border-y sm:rounded-xl sm:border';
+
   return (
-    <div className={compact ? 'space-y-3' : 'space-y-4 sm:space-y-5'}>
+    <div className={compact ? 'space-y-2.5' : 'space-y-3 sm:space-y-4'}>
       {blocks.map((block, idx) => {
         const k = block.k.toLowerCase();
         const key = block.id || `mb-${k}-${idx}`;
@@ -383,7 +433,7 @@ export function MicroBlockRendererV2({
             <h1
               key={key}
               id={anchor}
-              className="scroll-mt-28 font-display text-[var(--mr-text-3xl)] font-bold leading-[1.22] tracking-[-0.025em] text-[var(--mr-fg)] [text-wrap:balance]"
+              className={`scroll-mt-28 font-display text-[var(--mr-text-3xl)] font-bold leading-[1.2] tracking-[-0.025em] text-[var(--mr-fg)] [text-wrap:balance] ${prosePad}`}
             >
               <RichTextMath text={block.t} />
             </h1>
@@ -396,7 +446,7 @@ export function MicroBlockRendererV2({
             <h2
               key={key}
               id={anchor}
-              className="mt-8 scroll-mt-28 border-b border-[var(--mr-border)] pb-2 font-display text-[var(--mr-text-xl)] font-semibold leading-[1.28] tracking-[-0.02em] text-[var(--mr-fg)]"
+              className={`mt-6 scroll-mt-28 border-b border-[var(--mr-border)] pb-1.5 font-display text-[var(--mr-text-xl)] font-semibold leading-[1.24] tracking-[-0.02em] text-[var(--mr-fg)] sm:mt-8 sm:pb-2 ${prosePad}`}
             >
               <RichTextMath text={block.t} />
             </h2>
@@ -409,7 +459,7 @@ export function MicroBlockRendererV2({
             <h3
               key={key}
               id={anchor}
-              className="mt-6 scroll-mt-28 font-display text-[var(--mr-text-lg)] font-semibold leading-[1.32] tracking-[-0.015em] text-[var(--mr-fg)]"
+              className={`mt-4 scroll-mt-28 font-display text-[var(--mr-text-lg)] font-semibold leading-[1.28] tracking-[-0.015em] text-[var(--mr-fg)] sm:mt-6 ${prosePad}`}
             >
               <RichTextMath text={block.t} />
             </h3>
@@ -419,27 +469,29 @@ export function MicroBlockRendererV2({
         if (k === 'lead') {
           return (
             <figure key={key} id={block.id} className="scroll-mt-28">
-              <div className="rounded-xl border border-[var(--mr-accent-border)] bg-[var(--mr-accent-soft)] px-5 py-4">
+              <div
+                className={`border-[var(--mr-accent-border)] bg-[var(--mr-accent-soft)] px-3 py-2.5 sm:px-5 sm:py-4 ${accentBoxEdge}`}
+              >
                 {block.sub && (
-                  <p className="mb-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--mr-accent)]">
+                  <p className="mb-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--mr-accent)]">
                     <RichTextMath text={block.sub} />
                   </p>
                 )}
                 <RichTextMath
                   text={block.t}
                   paragraphs
-                  className="space-y-2.5"
-                  paragraphClassName="text-[1.03em] leading-[1.66] text-[var(--mr-fg)]"
+                  className="space-y-2"
+                  paragraphClassName="text-[1.02em] leading-[1.46] text-[var(--mr-fg)] sm:leading-[1.58]"
                 />
               </div>
-              <Caption text={block.c} />
+              <Caption text={block.c} padMobile={!compact} />
             </figure>
           );
         }
 
         if (k === 'p' || k === 'para') {
           return (
-            <div key={key} id={block.id} className="scroll-mt-20 text-[var(--mr-fg)]">
+            <div key={key} id={block.id} className={`scroll-mt-20 text-[var(--mr-fg)] ${prosePad}`}>
               {block.sub && (
                 <p className="mb-1 text-xs font-semibold text-[var(--mr-muted)]">
                   <RichTextMath text={block.sub} />
@@ -447,7 +499,7 @@ export function MicroBlockRendererV2({
               )}
               <RichTextMath text={block.t} paragraphs />
               {block.c && (
-                <p className="mt-1.5 text-xs text-[var(--mr-muted)]">
+                <p className="mt-1 text-xs text-[var(--mr-muted)]">
                   <RichTextMath text={block.c} />
                 </p>
               )}
@@ -458,25 +510,23 @@ export function MicroBlockRendererV2({
         if (k === 'quote') {
           return (
             <figure key={key} id={block.id} className="scroll-mt-20">
-              <blockquote className="rounded-[13px] border border-[var(--mr-border)] bg-[var(--mr-surface)] px-5 py-4 text-[var(--mr-fg)]">
-                <div className="flex items-start gap-3">
+              <blockquote
+                className={`border-[var(--mr-accent-border)] bg-[var(--mr-accent-soft)] px-3 py-2.5 text-[var(--mr-fg)] sm:px-5 sm:py-3.5 ${accentBoxEdge}`}
+              >
+                <p className="text-[1.02em] italic leading-[1.46] sm:leading-[1.58]">
                   <Quote
-                    className="mt-[3px] h-4 w-4 shrink-0 text-[var(--mr-muted)]"
+                    className="me-1.5 inline-block h-4 w-4 align-[-2px] text-[var(--mr-accent)]"
                     aria-hidden="true"
                   />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[1.04em] italic leading-relaxed">
-                      “<RichTextMath text={block.t} />”
-                    </p>
-                    {block.sub && (
-                      <footer className="mt-2 text-xs font-semibold not-italic text-[var(--mr-muted)]">
-                        — <RichTextMath text={block.sub} />
-                      </footer>
-                    )}
-                  </div>
-                </div>
+                  “<RichTextMath text={block.t} />”
+                </p>
+                {block.sub && (
+                  <footer className="mt-1.5 text-xs font-semibold not-italic text-[var(--mr-muted)]">
+                    — <RichTextMath text={block.sub} />
+                  </footer>
+                )}
               </blockquote>
-              <Caption text={block.c} />
+              <Caption text={block.c} padMobile={!compact} />
             </figure>
           );
         }
@@ -495,34 +545,30 @@ export function MicroBlockRendererV2({
                   borderColor: palette.border,
                   color: palette.bodyColor,
                 }}
-                className="rounded-xl border px-5 py-4"
+                className={`px-3 py-2.5 sm:px-5 sm:py-3.5 ${accentBoxEdge}`}
               >
-                <div className="flex items-start gap-3">
+                <div
+                  className="text-[0.95em] font-semibold leading-[1.35]"
+                  style={{ color: palette.titleColor }}
+                >
                   <Icon
-                    className="mt-[3px] h-[18px] w-[18px] shrink-0"
+                    className="me-1.5 inline-block h-[17px] w-[17px] align-[-3px]"
                     style={{ color: palette.titleColor }}
                   />
-                  <div className="min-w-0 flex-1">
-                    <div
-                      className="text-[0.95em] font-semibold leading-snug"
-                      style={{ color: palette.titleColor }}
-                    >
-                      <RichTextMath text={headingText} />
-                    </div>
-                    {block.t && (
-                      <div className="mt-1.5">
-                        <RichTextMath
-                          text={block.t}
-                          paragraphs
-                          className="space-y-2.5 text-[0.95em]"
-                          paragraphClassName="leading-[1.68]"
-                        />
-                      </div>
-                    )}
-                  </div>
+                  <RichTextMath text={headingText} />
                 </div>
+                {block.t && (
+                  <div className="mt-1">
+                    <RichTextMath
+                      text={block.t}
+                      paragraphs
+                      className="space-y-2 text-[0.95em]"
+                      paragraphClassName="leading-[1.44] sm:leading-[1.56]"
+                    />
+                  </div>
+                )}
               </aside>
-              <Caption text={block.c} />
+              <Caption text={block.c} padMobile={!compact} />
             </figure>
           );
         }
@@ -537,41 +583,37 @@ export function MicroBlockRendererV2({
                   borderColor: palette.border,
                   color: palette.bodyColor,
                 }}
-                className="rounded-[13px] border px-5 py-4"
+                className={`px-3 py-2.5 sm:px-5 sm:py-3.5 ${accentBoxEdge}`}
               >
-                <div className="flex items-start gap-2.5">
+                <div
+                  className="mb-1.5 text-xs font-semibold leading-[1.35]"
+                  style={{ color: palette.titleColor }}
+                >
                   <BookMarked
-                    className="mt-[2px] h-4 w-4 shrink-0"
+                    className="me-1.5 inline-block h-4 w-4 align-[-3px]"
                     style={{ color: palette.titleColor }}
                     aria-hidden="true"
                   />
-                  <div className="min-w-0 flex-1">
-                    <div
-                      className="mb-2 text-xs font-semibold leading-snug"
-                      style={{ color: palette.titleColor }}
-                    >
-                      <RichTextMath text={block.sub || 'Key Formula'} />
-                    </div>
-                    {block.t && <DisplayFormula tex={block.t} className="py-1" />}
-                    {block.pairs && block.pairs.length > 0 && (
-                      <dl className="mt-3 grid gap-2 border-t border-[var(--mr-border)] pt-3 text-xs sm:grid-cols-2">
-                        {block.pairs.map((p, pIdx) => (
-                          <div key={pIdx} className="flex items-baseline gap-2">
-                            <dt className="shrink-0 font-semibold text-[var(--mr-fg)]">
-                              <RichTextMath text={p.key} />
-                            </dt>
-                            <dd className="text-[var(--mr-muted)]">
-                              <RichTextMath text={p.value} />
-                              {p.meta ? ` (${p.meta})` : ''}
-                            </dd>
-                          </div>
-                        ))}
-                      </dl>
-                    )}
-                  </div>
+                  <RichTextMath text={block.sub || 'Key Formula'} />
                 </div>
+                {block.t && <DisplayFormula tex={block.t} className="py-1" />}
+                {block.pairs && block.pairs.length > 0 && (
+                  <dl className="mt-2.5 grid gap-1.5 border-t border-[var(--mr-border)] pt-2.5 text-xs leading-[1.42] sm:grid-cols-2 sm:gap-2">
+                    {block.pairs.map((p, pIdx) => (
+                      <div key={pIdx} className="flex items-baseline gap-1.5">
+                        <dt className="shrink-0 font-semibold text-[var(--mr-fg)]">
+                          <RichTextMath text={p.key} />
+                        </dt>
+                        <dd className="text-[var(--mr-muted)]">
+                          <RichTextMath text={p.value} />
+                          {p.meta ? ` (${p.meta})` : ''}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
               </div>
-              <Caption text={block.c} />
+              <Caption text={block.c} padMobile={!compact} />
             </figure>
           );
         }
@@ -584,6 +626,7 @@ export function MicroBlockRendererV2({
                 lang={block.lang || block.sub}
                 stdout={block.items}
                 caption={block.c}
+                compact={compact}
               />
             </div>
           );
@@ -593,57 +636,59 @@ export function MicroBlockRendererV2({
           const before = block.items?.[0] ?? block.pairs?.[0]?.key ?? block.t ?? '';
           const after = block.items?.[1] ?? block.pairs?.[0]?.value ?? '';
           const extraNote = block.items && block.items.length > 2 ? block.items.slice(2).join('\n') : undefined;
+          const beforeBg = theme === 'dark' ? 'rgba(251, 113, 133, 0.08)' : theme === 'sepia' ? 'rgba(190, 18, 60, 0.055)' : 'rgba(225, 29, 72, 0.05)';
+          const beforeBorder = theme === 'dark' ? 'rgba(251, 113, 133, 0.28)' : theme === 'sepia' ? '#E6BDB5' : '#FECDD3';
+          const beforeColor = theme === 'dark' ? '#FDA4AF' : '#9F1239';
+          const afterBg = theme === 'dark' ? 'rgba(52, 211, 153, 0.08)' : theme === 'sepia' ? 'rgba(4, 120, 87, 0.05)' : 'rgba(5, 150, 105, 0.05)';
+          const afterBorder = theme === 'dark' ? 'rgba(52, 211, 153, 0.28)' : theme === 'sepia' ? '#BBD4B6' : '#A7F3D0';
+          const afterColor = theme === 'dark' ? '#6EE7B7' : '#065F46';
           return (
             <figure key={key} id={block.id} className="scroll-mt-20">
-              <BlockTopHeader Icon={GitCompare} title={block.sub || 'Before & After'} className="mb-2" />
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className={prosePad}>
+                <BlockTopHeader Icon={GitCompare} title={block.sub || 'Before & After'} className="mb-1.5" />
+              </div>
+              <div className="grid gap-2.5 sm:grid-cols-2 sm:gap-3">
                 <div
-                  className="overflow-hidden rounded-[12px] border"
+                  className={`overflow-hidden ${boxEdge}`}
                   style={{
-                    backgroundColor: theme === 'dark' ? '#2B1419' : theme === 'sepia' ? '#F9EBE6' : '#FFF7F7',
-                    borderColor: theme === 'dark' ? '#6E2434' : theme === 'sepia' ? '#E6BDB5' : '#FECDD3',
+                    backgroundColor: beforeBg,
+                    borderColor: beforeBorder,
                   }}
                 >
                   <div
-                    className="border-b px-3.5 py-1.5 text-[11px] font-semibold"
-                    style={{
-                      borderColor: theme === 'dark' ? '#6E2434' : theme === 'sepia' ? '#E6BDB5' : '#FECDD3',
-                      color: theme === 'dark' ? '#FDA4AF' : '#9F1239',
-                    }}
+                    className="border-b px-3 py-1.5 text-[11px] font-semibold"
+                    style={{ borderColor: beforeBorder, color: beforeColor }}
                   >
                     Before
                   </div>
-                  <pre className="overflow-x-auto px-3.5 py-3 font-mono text-xs leading-relaxed text-[var(--mr-fg)]">
+                  <pre className="overflow-x-auto px-3 py-2.5 font-mono text-xs leading-[1.45] text-[var(--mr-fg)] sm:px-3.5 sm:py-3 sm:leading-[1.54]">
                     <code>{before}</code>
                   </pre>
                 </div>
                 <div
-                  className="overflow-hidden rounded-[12px] border"
+                  className={`overflow-hidden ${boxEdge}`}
                   style={{
-                    backgroundColor: theme === 'dark' ? '#0F2622' : theme === 'sepia' ? '#EDF4EA' : '#F2FBF9',
-                    borderColor: theme === 'dark' ? '#1F5C4E' : theme === 'sepia' ? '#BBD4B6' : '#A7F3D0',
+                    backgroundColor: afterBg,
+                    borderColor: afterBorder,
                   }}
                 >
                   <div
-                    className="border-b px-3.5 py-1.5 text-[11px] font-semibold"
-                    style={{
-                      borderColor: theme === 'dark' ? '#1F5C4E' : theme === 'sepia' ? '#BBD4B6' : '#A7F3D0',
-                      color: theme === 'dark' ? '#6EE7B7' : '#065F46',
-                    }}
+                    className="border-b px-3 py-1.5 text-[11px] font-semibold"
+                    style={{ borderColor: afterBorder, color: afterColor }}
                   >
                     After
                   </div>
-                  <pre className="overflow-x-auto px-3.5 py-3 font-mono text-xs leading-relaxed text-[var(--mr-fg)]">
+                  <pre className="overflow-x-auto px-3 py-2.5 font-mono text-xs leading-[1.45] text-[var(--mr-fg)] sm:px-3.5 sm:py-3 sm:leading-[1.54]">
                     <code>{after}</code>
                   </pre>
                 </div>
               </div>
               {extraNote && (
-                <p className="mt-2 text-xs text-[var(--mr-muted)]">
+                <p className={`mt-1.5 text-xs text-[var(--mr-muted)] ${prosePad}`}>
                   <RichTextMath text={extraNote} />
                 </p>
               )}
-              <Caption text={block.c} />
+              <Caption text={block.c} padMobile={!compact} />
             </figure>
           );
         }
@@ -652,16 +697,16 @@ export function MicroBlockRendererV2({
           const isOrdered = k === 'ol' || k === 'olist';
           const Tag = isOrdered ? 'ol' : 'ul';
           return (
-            <figure key={key} id={block.id} className="scroll-mt-20">
+            <figure key={key} id={block.id} className={`scroll-mt-20 ${prosePad}`}>
               {block.sub && (
                 <BlockTopHeader
                   Icon={isOrdered ? ListOrdered : ListChecks}
                   title={block.sub}
-                  className="mb-2"
+                  className="mb-1.5"
                 />
               )}
               <Tag
-                className={`space-y-2 ps-6 leading-[1.68] text-[var(--mr-fg)] ${
+                className={`space-y-1.5 ps-5 leading-[1.44] text-[var(--mr-fg)] sm:space-y-2 sm:ps-6 sm:leading-[1.56] ${
                   isOrdered ? 'list-decimal' : 'list-disc'
                 }`}
               >
@@ -678,20 +723,20 @@ export function MicroBlockRendererV2({
 
         if (k === 'steps') {
           return (
-            <figure key={key} id={block.id} className="scroll-mt-20">
-              {block.sub && <BlockTopHeader Icon={ListOrdered} title={block.sub} />}
-              <ol className="space-y-2.5">
+            <figure key={key} id={block.id} className={`scroll-mt-20 ${prosePad}`}>
+              {block.sub && (
+                <BlockTopHeader Icon={ListOrdered} title={block.sub} className="mb-1.5" />
+              )}
+              <ol className="list-none space-y-2">
                 {(block.items || []).map((item, i) => (
                   <li
                     key={i}
-                    className="flex items-start gap-3 rounded-[12px] border border-[var(--mr-border)] bg-[var(--mr-surface)] px-4 py-3"
+                    className="text-[0.95em] leading-[1.44] text-[var(--mr-fg)] sm:leading-[1.54]"
                   >
-                    <span className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--mr-surface-2)] text-xs font-semibold tabular-nums text-[var(--mr-accent)]">
+                    <span className="me-2 inline-flex h-5 w-5 items-center justify-center rounded-full border border-[var(--mr-accent-border)] bg-[var(--mr-accent-soft)] align-[1px] font-mono text-[11px] font-semibold tabular-nums text-[var(--mr-accent)]">
                       {i + 1}
                     </span>
-                    <div className="min-w-0 flex-1 text-[0.95em] leading-relaxed text-[var(--mr-fg)]">
-                      <RichTextMath text={item} />
-                    </div>
+                    <RichTextMath text={item} />
                   </li>
                 ))}
               </ol>
@@ -704,44 +749,51 @@ export function MicroBlockRendererV2({
           const isOrdered = k === 'oleadin';
           const Tag = isOrdered ? 'ol' : 'ul';
           return (
-            <figure key={key} id={block.id} className="scroll-mt-20">
+            <figure key={key} id={block.id} className={`scroll-mt-20 ${prosePad}`}>
               {block.sub && (
                 <BlockTopHeader
                   Icon={isOrdered ? ListOrdered : ListChecks}
                   title={block.sub}
+                  className="mb-1.5"
                 />
               )}
               <Tag className="list-none space-y-2">
                 {(block.pairs || []).map((p, i) => (
                   <li
                     key={i}
-                    className="flex items-start gap-2.5 rounded-[12px] border border-[var(--mr-border)] bg-[var(--mr-surface)] px-4 py-2.5 text-[0.95em] leading-relaxed"
+                    className="text-[0.95em] leading-[1.44] text-[var(--mr-fg)] sm:leading-[1.54]"
                   >
                     {isOrdered ? (
-                      <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--mr-surface-2)] text-[11px] font-semibold tabular-nums text-[var(--mr-accent)]">
+                      <span className="me-2 inline-flex h-5 w-5 items-center justify-center rounded-full border border-[var(--mr-accent-border)] bg-[var(--mr-accent-soft)] align-[1px] font-mono text-[11px] font-semibold tabular-nums text-[var(--mr-accent)]">
                         {i + 1}
                       </span>
                     ) : (
                       <span
-                        className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--mr-accent)]"
+                        className="me-2 inline-block h-1.5 w-1.5 rounded-full bg-[var(--mr-accent)] align-middle"
                         aria-hidden="true"
                       />
                     )}
-                    <div className="min-w-0 flex-1 text-[var(--mr-fg)]">
-                      <strong className="font-semibold">
-                        <RichTextMath text={p.key} />
-                      </strong>
-                      {p.value && (
-                        <span className="text-[var(--mr-muted)]">
-                          {' '}(<RichTextMath text={p.value} />)
-                        </span>
-                      )}
-                      {p.meta && (
+                    <strong className="font-semibold">
+                      <RichTextMath text={p.key} />
+                    </strong>
+                    {p.meta ? (
+                      <>
+                        {p.value && (
+                          <span className="text-[var(--mr-muted)]">
+                            {' '}(<RichTextMath text={p.value} />)
+                          </span>
+                        )}
                         <span>
                           : <RichTextMath text={p.meta} />
                         </span>
-                      )}
-                    </div>
+                      </>
+                    ) : (
+                      p.value && (
+                        <span>
+                          : <RichTextMath text={p.value} />
+                        </span>
+                      )
+                    )}
                   </li>
                 ))}
               </Tag>
@@ -755,8 +807,8 @@ export function MicroBlockRendererV2({
           const hasStructuredSeparators = lines.some((l) => l.includes(' :: '));
           return (
             <figure key={key} id={block.id} className="scroll-mt-20">
-              <div className="overflow-hidden rounded-[13px] border border-[var(--mr-border)] bg-[var(--mr-surface)]">
-                <div className="border-b border-[var(--mr-border)] bg-[var(--mr-surface-2)]/50 px-4 py-2.5">
+              <div className={`overflow-hidden border-[var(--mr-border)] bg-[var(--mr-bg)] ${boxEdge}`}>
+                <div className="border-b border-[var(--mr-border)] bg-[var(--mr-bg)] px-3 py-2 sm:px-4 sm:py-2.5">
                   <BlockTopHeader
                     Icon={GitFork}
                     title={block.sub || 'Concept Hierarchy'}
@@ -764,7 +816,7 @@ export function MicroBlockRendererV2({
                   />
                 </div>
                 {hasStructuredSeparators ? (
-                  <div className="overflow-x-auto px-4 py-3.5 text-[0.9em] leading-relaxed">
+                  <div className="overflow-x-auto px-3 py-2.5 text-[0.9em] leading-[1.42] sm:px-4 sm:py-3.5 sm:leading-[1.52]">
                     <ul className="space-y-1.5">
                       {lines.map((rawLine, lIdx) => {
                         const leadingSpaces = rawLine.match(/^(\s*)/)?.[1].length || 0;
@@ -775,48 +827,45 @@ export function MicroBlockRendererV2({
                         return (
                           <li
                             key={lIdx}
-                            style={{ paddingInlineStart: `${depth * 18}px` }}
-                            className="flex items-start gap-2"
+                            style={{ paddingInlineStart: `${depth * 14}px` }}
                           >
                             {depth > 0 && (
                               <span
-                                className="mt-[2px] shrink-0 font-mono text-xs text-[var(--mr-muted)]"
+                                className="me-1.5 font-mono text-xs text-[var(--mr-muted)]"
                                 aria-hidden="true"
                               >
                                 ↳
                               </span>
                             )}
-                            <div className="min-w-0 flex-1">
-                              <span
-                                className={
-                                  depth === 0
-                                    ? 'font-semibold text-[var(--mr-accent)]'
-                                    : depth === 1
-                                      ? 'font-semibold text-[var(--mr-fg)]'
-                                      : 'font-medium text-[var(--mr-fg)]'
-                                }
-                              >
-                                <RichTextMath text={labelPart} />
+                            <span
+                              className={
+                                depth === 0
+                                  ? 'font-semibold text-[var(--mr-accent)]'
+                                  : depth === 1
+                                    ? 'font-semibold text-[var(--mr-fg)]'
+                                    : 'font-medium text-[var(--mr-fg)]'
+                              }
+                            >
+                              <RichTextMath text={labelPart} />
+                            </span>
+                            {descPart && (
+                              <span className="text-[var(--mr-muted)]">
+                                {' — '}
+                                <RichTextMath text={descPart} />
                               </span>
-                              {descPart && (
-                                <span className="text-[var(--mr-muted)]">
-                                  {' — '}
-                                  <RichTextMath text={descPart} />
-                                </span>
-                              )}
-                            </div>
+                            )}
                           </li>
                         );
                       })}
                     </ul>
                   </div>
                 ) : (
-                  <pre className="overflow-x-auto px-4 py-3.5 font-mono text-xs leading-[1.85] text-[var(--mr-fg)] sm:text-[13px]">
+                  <pre className="overflow-x-auto px-3 py-2.5 font-mono text-xs leading-[1.6] text-[var(--mr-fg)] sm:px-4 sm:py-3.5 sm:text-[13px] sm:leading-[1.75]">
                     <code>{lines.join('\n')}</code>
                   </pre>
                 )}
               </div>
-              <Caption text={block.c} />
+              <Caption text={block.c} padMobile={!compact} />
             </figure>
           );
         }
@@ -827,8 +876,8 @@ export function MicroBlockRendererV2({
           const hasThreeCols = pairs.some((p) => Boolean(p.meta));
           return (
             <figure key={key} id={block.id} className="scroll-mt-20">
-              <div className="overflow-hidden rounded-[13px] border border-[var(--mr-border)] bg-[var(--mr-surface)]">
-                <div className="border-b border-[var(--mr-border)] bg-[var(--mr-surface-2)]/50 px-4 py-2.5">
+              <div className={`overflow-hidden border-[var(--mr-border)] bg-[var(--mr-bg)] ${boxEdge}`}>
+                <div className="border-b border-[var(--mr-border)] bg-[var(--mr-bg)] px-3 py-2 sm:px-4 sm:py-2.5">
                   <BlockTopHeader
                     Icon={isCompare ? Columns2 : SlidersHorizontal}
                     title={block.sub || (isCompare ? 'Comparison' : 'Key Facts')}
@@ -852,7 +901,7 @@ export function MicroBlockRendererV2({
                   {pairs.map((pair, pIdx) => (
                     <div
                       key={pIdx}
-                      className={`grid gap-1.5 px-4 py-3 text-[0.93em] ${
+                      className={`grid gap-1 px-3 py-2.5 text-[0.93em] sm:px-4 sm:py-3 ${
                         hasThreeCols
                           ? 'sm:grid-cols-[1.1fr_1.2fr_1.2fr] sm:gap-4'
                           : isCompare
@@ -860,10 +909,10 @@ export function MicroBlockRendererV2({
                             : 'sm:grid-cols-[200px_1fr] sm:gap-4'
                       }`}
                     >
-                      <div className="font-semibold text-[var(--mr-fg)]">
+                      <div className="font-semibold leading-[1.38] text-[var(--mr-fg)]">
                         <RichTextMath text={pair.key} />
                       </div>
-                      <div className="leading-relaxed text-[var(--mr-fg)]">
+                      <div className="leading-[1.44] text-[var(--mr-fg)] sm:leading-[1.54]">
                         {hasThreeCols && block.leftTitle && (
                           <span className="me-1.5 text-xs font-semibold text-[var(--mr-accent)] sm:hidden">
                             {block.leftTitle}:
@@ -872,7 +921,7 @@ export function MicroBlockRendererV2({
                         <RichTextMath text={pair.value} />
                       </div>
                       {pair.meta && (
-                        <div className="leading-relaxed text-[var(--mr-fg)]">
+                        <div className="leading-[1.44] text-[var(--mr-fg)] sm:leading-[1.54]">
                           {hasThreeCols && block.rightTitle && (
                             <span className="me-1.5 text-xs font-semibold text-[var(--mr-accent)] sm:hidden">
                               {block.rightTitle}:
@@ -885,7 +934,7 @@ export function MicroBlockRendererV2({
                   ))}
                 </div>
               </div>
-              <Caption text={block.c} />
+              <Caption text={block.c} padMobile={!compact} />
             </figure>
           );
         }
@@ -896,26 +945,26 @@ export function MicroBlockRendererV2({
             k === 'timeline' ? 'Timeline' : k === 'derivation' ? 'Step-by-Step Derivation' : 'Process Flow';
           return (
             <figure key={key} id={block.id} className="scroll-mt-20">
-              <div className="rounded-[13px] border border-[var(--mr-border)] bg-[var(--mr-surface)] px-5 py-4">
+              <div className={`border-[var(--mr-border)] bg-[var(--mr-bg)] px-3 py-3 sm:px-5 sm:py-4 ${boxEdge}`}>
                 <BlockTopHeader
                   Icon={RailIcon}
                   title={block.sub || defaultLabel}
-                  className="mb-4"
+                  className="mb-3"
                 />
-                <ol className="relative space-y-4">
+                <ol className="relative space-y-3">
                   {(block.pairs || []).map((pair, i, arr) => (
-                    <li key={i} className="relative flex items-start gap-3.5">
+                    <li key={i} className="relative flex items-start gap-2.5 sm:gap-3.5">
                       {i < arr.length - 1 && (
                         <span
                           aria-hidden="true"
-                          className="absolute start-[11px] top-6 bottom-[-18px] w-px bg-[var(--mr-border)]"
+                          className="absolute start-[11px] top-6 bottom-[-14px] w-px bg-[var(--mr-border)]"
                         />
                       )}
-                      <span className="relative z-10 mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[var(--mr-border)] bg-[var(--mr-bg)] text-[11px] font-semibold tabular-nums text-[var(--mr-accent)]">
+                      <span className="relative z-10 mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[var(--mr-accent-border)] bg-[var(--mr-bg)] text-[11px] font-semibold tabular-nums text-[var(--mr-accent)]">
                         {i + 1}
                       </span>
                       <div className="min-w-0 flex-1 pb-0.5">
-                        <div className="text-[0.95em] font-semibold text-[var(--mr-fg)]">
+                        <div className="text-[0.95em] font-semibold leading-[1.38] text-[var(--mr-fg)]">
                           {k === 'derivation' ? (
                             <RichTextMath text={pair.key.includes('$') ? pair.key : `$$${pair.key}$$`} />
                           ) : (
@@ -923,12 +972,12 @@ export function MicroBlockRendererV2({
                           )}
                         </div>
                         {pair.value && (
-                          <div className="mt-0.5 text-[0.9em] leading-relaxed text-[var(--mr-muted)]">
+                          <div className="mt-0.5 text-[0.9em] leading-[1.42] text-[var(--mr-muted)] sm:leading-[1.52]">
                             <RichTextMath text={pair.value} />
                           </div>
                         )}
                         {pair.meta && (
-                          <p className="mt-1 text-xs text-[var(--mr-muted)]">
+                          <p className="mt-0.5 text-xs text-[var(--mr-muted)]">
                             <RichTextMath text={pair.meta} />
                           </p>
                         )}
@@ -937,7 +986,7 @@ export function MicroBlockRendererV2({
                   ))}
                 </ol>
               </div>
-              <Caption text={block.c} />
+              <Caption text={block.c} padMobile={!compact} />
             </figure>
           );
         }
@@ -945,19 +994,23 @@ export function MicroBlockRendererV2({
         if (k === 'dialogue') {
           return (
             <figure key={key} id={block.id} className="scroll-mt-20">
-              <BlockTopHeader
-                Icon={MessageSquare}
-                title={block.sub || 'Dialogue'}
-                className="mb-2.5"
-              />
-              <div className="space-y-2.5">
+              <div className={prosePad}>
+                <BlockTopHeader
+                  Icon={MessageSquare}
+                  title={block.sub || 'Dialogue'}
+                  className="mb-2"
+                />
+              </div>
+              <div className="space-y-2">
                 {(block.pairs || []).map((line, i) => {
                   const isAlt = i % 2 === 1;
                   return (
                     <div
                       key={i}
-                      className={`rounded-[13px] border border-[var(--mr-border)] px-4 py-3 ${
-                        isAlt ? 'ms-6 bg-[var(--mr-surface-2)]/50 sm:ms-10' : 'me-6 bg-[var(--mr-surface)] sm:me-10'
+                      className={`px-3 py-2.5 sm:px-4 sm:py-3 ${
+                        isAlt
+                          ? 'ms-3 rounded-none border-x-0 border-y border-[var(--mr-accent-border)] bg-[var(--mr-accent-soft)] sm:ms-10 sm:rounded-[13px] sm:border'
+                          : 'me-3 rounded-none border-x-0 border-y border-[var(--mr-border)] bg-[var(--mr-bg)] sm:me-10 sm:rounded-[13px] sm:border'
                       }`}
                     >
                       <p className="mb-0.5 text-xs font-semibold text-[var(--mr-accent)]">
@@ -968,14 +1021,14 @@ export function MicroBlockRendererV2({
                           </span>
                         )}
                       </p>
-                      <div className="text-[0.94em] leading-relaxed text-[var(--mr-fg)]">
+                      <div className="text-[0.94em] leading-[1.44] text-[var(--mr-fg)] sm:leading-[1.54]">
                         <RichTextMath text={line.value} />
                       </div>
                     </div>
                   );
                 })}
               </div>
-              <Caption text={block.c} />
+              <Caption text={block.c} padMobile={!compact} />
             </figure>
           );
         }
@@ -983,28 +1036,32 @@ export function MicroBlockRendererV2({
         if (k === 'quadrant') {
           return (
             <figure key={key} id={block.id} className="scroll-mt-20">
-              {block.sub && <BlockTopHeader Icon={LayoutGrid} title={block.sub} />}
-              <div className="grid gap-3 sm:grid-cols-2">
+              {block.sub && (
+                <div className={prosePad}>
+                  <BlockTopHeader Icon={LayoutGrid} title={block.sub} />
+                </div>
+              )}
+              <div className="grid gap-2.5 sm:grid-cols-2 sm:gap-3">
                 {(block.pairs || []).map((q, i) => (
                   <div
                     key={i}
-                    className="rounded-[13px] border border-[var(--mr-border)] bg-[var(--mr-surface)] px-4 py-3.5"
+                    className={`border-[var(--mr-border)] bg-[var(--mr-bg)] px-3 py-2.5 sm:px-4 sm:py-3.5 ${boxEdge}`}
                   >
-                    <p className="text-sm font-semibold text-[var(--mr-fg)]">
+                    <p className="text-sm font-semibold leading-[1.35] text-[var(--mr-fg)]">
                       <RichTextMath text={q.key} />
                     </p>
-                    <div className="mt-1.5 text-[0.9em] leading-relaxed text-[var(--mr-muted)]">
+                    <div className="mt-1 text-[0.9em] leading-[1.42] text-[var(--mr-muted)] sm:leading-[1.52]">
                       <RichTextMath text={q.value} />
                     </div>
                     {q.meta && (
-                      <p className="mt-2 text-xs text-[var(--mr-accent)]">
+                      <p className="mt-1.5 text-xs text-[var(--mr-accent)]">
                         <RichTextMath text={q.meta} />
                       </p>
                     )}
                   </div>
                 ))}
               </div>
-              <Caption text={block.c} />
+              <Caption text={block.c} padMobile={!compact} />
             </figure>
           );
         }
@@ -1012,12 +1069,16 @@ export function MicroBlockRendererV2({
         if (k === 'stats') {
           return (
             <figure key={key} id={block.id} className="scroll-mt-28">
-              {block.sub && <BlockTopHeader Icon={BarChart3} title={block.sub} />}
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {block.sub && (
+                <div className={prosePad}>
+                  <BlockTopHeader Icon={BarChart3} title={block.sub} />
+                </div>
+              )}
+              <div className="grid gap-2.5 sm:grid-cols-2 sm:gap-3 lg:grid-cols-3">
                 {(block.pairs || []).map((st, i) => (
                   <div
                     key={i}
-                    className="rounded-xl border border-[var(--mr-border)] bg-[var(--mr-surface)] px-4 py-3.5"
+                    className={`border-[var(--mr-border)] bg-[var(--mr-bg)] px-3 py-2.5 sm:px-4 sm:py-3.5 ${boxEdge}`}
                   >
                     <p className="text-xs font-medium text-[var(--mr-muted)]">
                       <RichTextMath text={st.key} />
@@ -1026,14 +1087,14 @@ export function MicroBlockRendererV2({
                       <RichTextMath text={st.value} />
                     </p>
                     {st.meta && (
-                      <p className="mt-1 text-xs text-[var(--mr-muted)]">
+                      <p className="mt-0.5 text-xs text-[var(--mr-muted)]">
                         <RichTextMath text={st.meta} />
                       </p>
                     )}
                   </div>
                 ))}
               </div>
-              <Caption text={block.c} />
+              <Caption text={block.c} padMobile={!compact} />
             </figure>
           );
         }
@@ -1043,21 +1104,21 @@ export function MicroBlockRendererV2({
           const rows = block.rows || [];
           return (
             <figure key={key} id={block.id} className="scroll-mt-28">
-              <div className="overflow-hidden rounded-xl border border-[var(--mr-border)] bg-[var(--mr-surface)]">
+              <div className={`overflow-hidden border-[var(--mr-border)] bg-[var(--mr-bg)] ${boxEdge}`}>
                 {block.sub && (
-                  <div className="border-b border-[var(--mr-border)] bg-[var(--mr-surface-subtle)] px-4 py-2.5">
+                  <div className="border-b border-[var(--mr-border)] bg-[var(--mr-bg)] px-3 py-2 sm:px-4 sm:py-2.5">
                     <BlockTopHeader Icon={Table2} title={block.sub} className="mb-0" />
                   </div>
                 )}
                 <div className="overflow-x-auto">
                   <table className="w-full border-collapse text-start text-[0.9em] tabular-nums">
                     {headers.length > 0 && (
-                      <thead className="sticky top-0 bg-[var(--mr-surface-subtle)]">
+                      <thead className="sticky top-0 bg-[var(--mr-bg)]">
                         <tr className="border-b border-[var(--mr-border)]">
                           {headers.map((h, hIdx) => (
                             <th
                               key={hIdx}
-                              className="px-4 py-2.5 text-start font-mono text-xs font-semibold text-[var(--mr-fg)]"
+                              className="px-3 py-2 text-start font-mono text-xs font-semibold text-[var(--mr-accent)] sm:px-4 sm:py-2.5"
                             >
                               <RichTextMath text={h} />
                             </th>
@@ -1067,11 +1128,11 @@ export function MicroBlockRendererV2({
                     )}
                     <tbody className="divide-y divide-[var(--mr-border)]">
                       {rows.map((row, rIdx) => (
-                        <tr key={rIdx} className="even:bg-[var(--mr-surface-subtle)]">
+                        <tr key={rIdx} className="bg-[var(--mr-bg)]">
                           {row.map((cell, cIdx) => (
                             <td
                               key={cIdx}
-                              className="px-4 py-2.5 align-top leading-relaxed text-[var(--mr-fg)]"
+                              className="px-3 py-2 align-top leading-[1.4] text-[var(--mr-fg)] sm:px-4 sm:py-2.5 sm:leading-[1.52]"
                             >
                               <RichTextMath text={cell} />
                             </td>
@@ -1082,7 +1143,7 @@ export function MicroBlockRendererV2({
                   </table>
                 </div>
               </div>
-              <Caption text={block.c} />
+              <Caption text={block.c} padMobile={!compact} />
             </figure>
           );
         }
@@ -1090,7 +1151,7 @@ export function MicroBlockRendererV2({
         if (k === 'flashcard') {
           return (
             <div key={key} id={block.id} className="scroll-mt-20">
-              <FlashcardBlock block={block} />
+              <FlashcardBlock block={block} compact={compact} />
             </div>
           );
         }
@@ -1098,7 +1159,7 @@ export function MicroBlockRendererV2({
         if (k === 'reveal') {
           return (
             <div key={key} id={block.id} className="scroll-mt-20">
-              <RevealBlock block={block} />
+              <RevealBlock block={block} compact={compact} />
             </div>
           );
         }
@@ -1106,7 +1167,7 @@ export function MicroBlockRendererV2({
         if (k === 'accordion') {
           return (
             <div key={key} id={block.id} className="scroll-mt-20">
-              <AccordionBlock block={block} />
+              <AccordionBlock block={block} compact={compact} />
             </div>
           );
         }
@@ -1118,15 +1179,16 @@ export function MicroBlockRendererV2({
               <McqCard
                 question={q}
                 index={idx}
-                sectionLabel={`Quick Check · ${q.id.toUpperCase()}`}
+                sectionLabel={q.topic ? undefined : `Quick Check · ${q.id.toUpperCase()}`}
                 selectedOption={mcqAnswers[q.id]}
                 onSelect={(optIdx) => onMcqSelect?.(q.id, optIdx)}
                 onRetry={() => onMcqRetry?.(q.id)}
                 theme={theme}
                 renderBlocks={renderNested}
+                collapsible
               />
               {block.c && (
-                <p className="mt-1.5 text-xs text-[var(--mr-muted)]">
+                <p className={`mt-1 text-xs text-[var(--mr-muted)] ${prosePad}`}>
                   <RichTextMath text={block.c} />
                 </p>
               )}
@@ -1137,9 +1199,13 @@ export function MicroBlockRendererV2({
         if (k === 'svg' && block.t) {
           return (
             <figure key={key} id={block.id} className="scroll-mt-20">
-              {block.sub && <BlockTopHeader Icon={Shapes} title={block.sub} className="mb-2" />}
+              {block.sub && (
+                <div className={prosePad}>
+                  <BlockTopHeader Icon={Shapes} title={block.sub} className="mb-1.5" />
+                </div>
+              )}
               <SvgVisualBlock svg={block.t} theme={theme} title={block.sub || block.c} />
-              <Caption text={block.c} />
+              <Caption text={block.c} padMobile={!compact} />
             </figure>
           );
         }
@@ -1147,9 +1213,13 @@ export function MicroBlockRendererV2({
         if (k === 'chart' && block.chart) {
           return (
             <figure key={key} id={block.id} className="scroll-mt-20">
-              {block.sub && <BlockTopHeader Icon={BarChart3} title={block.sub} className="mb-2" />}
+              {block.sub && (
+                <div className={prosePad}>
+                  <BlockTopHeader Icon={BarChart3} title={block.sub} className="mb-1.5" />
+                </div>
+              )}
               <ChartVisualBlock spec={block.chart} title={block.sub} />
-              <Caption text={block.c} />
+              <Caption text={block.c} padMobile={!compact} />
             </figure>
           );
         }
@@ -1157,9 +1227,13 @@ export function MicroBlockRendererV2({
         if (k === 'plot' && block.plot) {
           return (
             <figure key={key} id={block.id} className="scroll-mt-20">
-              {block.sub && <BlockTopHeader Icon={TrendingUp} title={block.sub} className="mb-2" />}
+              {block.sub && (
+                <div className={prosePad}>
+                  <BlockTopHeader Icon={TrendingUp} title={block.sub} className="mb-1.5" />
+                </div>
+              )}
               <PlotVisualBlock spec={block.plot} title={block.sub} />
-              <Caption text={block.c} />
+              <Caption text={block.c} padMobile={!compact} />
             </figure>
           );
         }
@@ -1167,9 +1241,13 @@ export function MicroBlockRendererV2({
         if (k === 'geo' && block.geo) {
           return (
             <figure key={key} id={block.id} className="scroll-mt-20">
-              {block.sub && <BlockTopHeader Icon={Compass} title={block.sub} className="mb-2" />}
+              {block.sub && (
+                <div className={prosePad}>
+                  <BlockTopHeader Icon={Compass} title={block.sub} className="mb-1.5" />
+                </div>
+              )}
               <GeoVisualBlock spec={block.geo} title={block.sub} />
-              <Caption text={block.c} />
+              <Caption text={block.c} padMobile={!compact} />
             </figure>
           );
         }
@@ -1178,7 +1256,7 @@ export function MicroBlockRendererV2({
           return (
             <figure key={key} id={block.id} className="scroll-mt-20">
               <NotationVisualBlock kind={k} source={block.t} title={block.sub} />
-              <Caption text={block.c} />
+              <Caption text={block.c} padMobile={!compact} />
             </figure>
           );
         }
@@ -1192,25 +1270,25 @@ export function MicroBlockRendererV2({
                 title={block.sub}
                 height={block.height}
               />
-              <Caption text={block.c} />
+              <Caption text={block.c} padMobile={!compact} />
             </figure>
           );
         }
 
         return (
           <figure key={key} id={block.id} className="scroll-mt-20">
-            <div className="rounded-[13px] border border-[var(--mr-border)] bg-[var(--mr-surface)] px-5 py-4 text-sm">
+            <div className={`border-[var(--mr-border)] bg-[var(--mr-bg)] px-3 py-2.5 text-sm sm:px-5 sm:py-4 ${boxEdge}`}>
               <BlockTopHeader
                 Icon={Box}
                 title={block.sub || `Block (${block.k})`}
                 rightSlot={<span className="font-mono text-[11px] text-[var(--mr-muted)]">{block.k}</span>}
-                className="mb-2"
+                className="mb-1.5"
               />
               {block.t && (
                 <RichTextMath text={block.t} paragraphs className="space-y-2 text-[var(--mr-fg)]" />
               )}
               {block.items && block.items.length > 0 && (
-                <ul className="mt-2 list-disc space-y-1 ps-5 text-[var(--mr-fg)]">
+                <ul className="mt-2 list-disc space-y-1 ps-5 leading-[1.44] text-[var(--mr-fg)] sm:leading-[1.54]">
                   {block.items.map((it, i) => (
                     <li key={i}><RichTextMath text={it} /></li>
                   ))}
@@ -1227,12 +1305,12 @@ export function MicroBlockRendererV2({
                 </dl>
               )}
               {!block.t && !block.items?.length && !block.pairs?.length && block.rawFallback !== undefined && (
-                <pre className="mt-2 overflow-x-auto rounded-lg bg-[var(--mr-bg)] p-3 font-mono text-xs text-[var(--mr-muted)]">
+                <pre className="mt-2 overflow-x-auto rounded-lg border border-[var(--mr-border)] bg-[var(--mr-bg)] p-3 font-mono text-xs text-[var(--mr-muted)]">
                   <code>{JSON.stringify(block.rawFallback, null, 2)}</code>
                 </pre>
               )}
             </div>
-            <Caption text={block.c} />
+            <Caption text={block.c} padMobile={!compact} />
           </figure>
         );
       })}

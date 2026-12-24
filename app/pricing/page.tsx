@@ -7,6 +7,7 @@ import { PageShell } from '@/components/templates/PageShell';
 import { Heading } from '@/components/atoms/Heading';
 import { Text } from '@/components/atoms/Text';
 import { Divider } from '@/components/atoms/Primitives';
+import { absoluteUrl } from '@/lib/seo/siteUrl';
 
 export const metadata: Metadata = {
   title: 'Pricing & Plans',
@@ -71,13 +72,13 @@ export default function PricingPage() {
     >
       <JsonLdGraph
         graph={[
-          { '@type': 'WebPage', name: 'MegaRead Pricing', url: 'https://megaread.app/pricing' },
-          { '@type': 'Offer', name: 'Scholar Pro', price: '9', priceCurrency: 'USD', url: 'https://megaread.app/pricing' },
+          { '@type': 'WebPage', name: 'MegaRead Pricing', url: absoluteUrl('/pricing') },
+          { '@type': 'Offer', name: 'Scholar Pro', price: '9', priceCurrency: 'USD', url: absoluteUrl('/pricing') },
           {
             '@type': 'BreadcrumbList',
             itemListElement: [
-              { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://megaread.app/' },
-              { '@type': 'ListItem', position: 2, name: 'Pricing', item: 'https://megaread.app/pricing' },
+              { '@type': 'ListItem', position: 1, name: 'Home', item: absoluteUrl('/') },
+              { '@type': 'ListItem', position: 2, name: 'Pricing', item: absoluteUrl('/pricing') },
             ],
           },
         ]}

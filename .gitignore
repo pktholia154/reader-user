@@ -1,7 +1,12 @@
 node_modules/
 .next/
+out/
 coverage/
+.firebase/
+.vercel/
 .DS_Store
 *.log
+firebase-debug.log*
+.env
 .env*
 !.env.example

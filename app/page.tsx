@@ -7,6 +7,7 @@ import { PageShell } from '@/components/templates/PageShell';
 import { HomeCatalogView } from '@/components/organisms/HomeCatalogView';
 import { AppFeaturesSection } from '@/components/organisms/AppFeaturesSection';
 import { Divider } from '@/components/atoms/Primitives';
+import { absoluteUrl } from '@/lib/seo/siteUrl';
 
 export const revalidate = 60;
 
@@ -32,12 +33,18 @@ export default async function HomePage() {
       <JsonLdGraph
         graph={[
           {
+            '@type': 'Organization',
+            name: 'MegaRead',
+            url: absoluteUrl('/'),
+            logo: absoluteUrl('/pwa-512x512.png'),
+          },
+          {
             '@type': 'WebSite',
             name: 'MegaRead',
-            url: 'https://megaread.app/',
+            url: absoluteUrl('/'),
             potentialAction: {
               '@type': 'SearchAction',
-              target: 'https://megaread.app/search?q={search_term_string}',
+              target: `${absoluteUrl('/search')}?q={search_term_string}`,
               'query-input': 'required name=search_term_string',
             },
           },
@@ -48,7 +55,7 @@ export default async function HomePage() {
             itemListElement: books.slice(0, 10).map((b, i) => ({
               '@type': 'ListItem',
               position: i + 1,
-              url: `https://megaread.app${b.canonicalPath}`,
+              url: absoluteUrl(b.canonicalPath),
               name: b.title,
             })),
           },

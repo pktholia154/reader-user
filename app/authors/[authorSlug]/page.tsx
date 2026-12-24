@@ -10,6 +10,7 @@ import { Heading } from '@/components/atoms/Heading';
 import { Text } from '@/components/atoms/Text';
 import { Divider } from '@/components/atoms/Primitives';
 import { SectionHeader, StatInline } from '@/components/molecules/SectionHeader';
+import { absoluteUrl } from '@/lib/seo/siteUrl';
 
 export async function generateMetadata({
   params,
@@ -45,14 +46,14 @@ export default async function AuthorProfilePage({
           {
             '@type': 'ProfilePage',
             name: author.name,
-            url: `https://megaread.app/authors/${author.slug}`,
+            url: absoluteUrl(`/authors/${author.slug}`),
             mainEntity: { '@type': 'Person', name: author.name, description: author.bio },
           },
           {
             '@type': 'BreadcrumbList',
             itemListElement: [
-              { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://megaread.app/' },
-              { '@type': 'ListItem', position: 2, name: author.name, item: `https://megaread.app/authors/${author.slug}` },
+              { '@type': 'ListItem', position: 1, name: 'Home', item: absoluteUrl('/') },
+              { '@type': 'ListItem', position: 2, name: author.name, item: absoluteUrl(`/authors/${author.slug}`) },
             ],
           },
         ]}

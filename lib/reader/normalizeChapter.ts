@@ -176,6 +176,10 @@ export interface NormalizedMcq {
   hint?: string;
   diff?: 'easy' | 'medium' | 'hard';
   topic?: string;
+  questionType?: 'single' | 'multi';
+  ansIndices?: number[];
+  optIds?: string[];
+  optWhys?: Array<string | undefined>;
 }
 
 export interface NormalizedMicroBlock {
@@ -591,20 +595,95 @@ function normalizeGeoSpec(parsed: unknown): NormalizedGeoSpec | undefined {
   };
 }
 
-export function isMcqLikeObject(raw: unknown): boolean {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return false;
-  const obj = raw as Record<string, unknown>;
+function extractWrappedMcqSource(rawObj: Record<string, unknown>): Record<string, unknown> {
+  const candidates: unknown[] = [
+    rawObj.p,
+    Array.isArray(rawObj.d) && rawObj.d.length > 0 ? rawObj.d[0] : undefined,
+    rawObj.payload,
+    rawObj.data,
+  ];
+  const headerMeta = parseMcqTopicAndDiff(
+    trimOrUndefined(rawObj.t ?? rawObj.title ?? rawObj.sub ?? rawObj.subtitle ?? rawObj.label)
+  );
+
+  for (const candidate of candidates) {
+    if (candidate === undefined || candidate === null) continue;
+    const parsed =
+      typeof candidate === 'string'
+        ? tryParseJson(candidate)
+        : typeof candidate === 'object' && !Array.isArray(candidate)
+          ? candidate
+          : null;
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      const innerObj = parsed as Record<string, unknown>;
+      const hasInnerOpts =
+        Array.isArray(innerObj.opts) ||
+        Array.isArray(innerObj.options) ||
+        Array.isArray(innerObj.o);
+      const hasInnerAnswer =
+        innerObj.a !== undefined ||
+        innerObj.ans !== undefined ||
+        innerObj.answer !== undefined ||
+        innerObj.answerIndex !== undefined ||
+        innerObj.correctIndex !== undefined;
+      if (hasInnerOpts || hasInnerAnswer || innerObj.q !== undefined) {
+        return {
+          ...innerObj,
+          id: rawObj.id ?? innerObj.id,
+          topic: innerObj.topic ?? rawObj.topic ?? headerMeta.topic,
+          diff:
+            innerObj.diff ??
+            innerObj.difficulty ??
+            rawObj.diff ??
+            rawObj.difficulty ??
+            headerMeta.diff,
+          c: rawObj.c ?? rawObj.caption ?? innerObj.c,
+        };
+      }
+    }
+  }
+
+  if (headerMeta.topic || headerMeta.diff) {
+    return {
+      ...rawObj,
+      topic: rawObj.topic ?? headerMeta.topic,
+      diff: rawObj.diff ?? rawObj.difficulty ?? headerMeta.diff,
+    };
+  }
+  return rawObj;
+}
+
+function hasDirectMcqShape(obj: Record<string, unknown>): boolean {
   const hasOpts = Array.isArray(obj.opts) || Array.isArray(obj.options) || Array.isArray(obj.o);
-  const hasAnswer = obj.a !== undefined || obj.answer !== undefined || obj.answerIndex !== undefined || obj.correctIndex !== undefined;
+  const hasAnswer =
+    obj.a !== undefined ||
+    obj.ans !== undefined ||
+    obj.answer !== undefined ||
+    obj.answerIndex !== undefined ||
+    obj.correctIndex !== undefined;
   return hasOpts && hasAnswer;
 }
 
-function resolveAnswerIndex(rawAnswer: unknown, opts: string[]): number {
+export function isMcqLikeObject(raw: unknown): boolean {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return false;
+  const obj = raw as Record<string, unknown>;
+  if (hasDirectMcqShape(obj)) return true;
+  const unwrapped = extractWrappedMcqSource(obj);
+  return unwrapped !== obj && hasDirectMcqShape(unwrapped);
+}
+
+function resolveAnswerIndex(rawAnswer: unknown, opts: string[], optIds?: string[]): number {
   if (typeof rawAnswer === 'number' && Number.isFinite(rawAnswer)) {
     return Math.max(0, Math.min(opts.length - 1, Math.floor(rawAnswer)));
   }
   const str = asString(rawAnswer).trim();
   if (!str) return 0;
+
+  // Match explicit option id first (case-insensitive)
+  if (optIds && optIds.length > 0) {
+    const idIdx = optIds.findIndex((id) => id.trim().toLowerCase() === str.toLowerCase());
+    if (idIdx >= 0) return idIdx;
+  }
 
   // Letter "A"-"F" (case-insensitive, optionally followed by "." or ")")
   const letterMatch = str.match(/^([A-Fa-f])[.)]?$/);
@@ -630,6 +709,46 @@ function resolveAnswerIndex(rawAnswer: unknown, opts: string[]): number {
   if (prefixIdx >= 0) return prefixIdx;
 
   return 0;
+}
+
+function resolveAnswerIndices(rawAnswer: unknown, opts: string[], optIds?: string[]): number[] {
+  if (Array.isArray(rawAnswer)) {
+    const found = new Set<number>();
+    for (const item of rawAnswer) {
+      if (item === null || item === undefined) continue;
+      if (typeof item === 'number' && Number.isFinite(item)) {
+        const clamped = Math.max(0, Math.min(opts.length - 1, Math.floor(item)));
+        found.add(clamped);
+        continue;
+      }
+      const str = asString(item).trim();
+      if (!str) continue;
+      found.add(resolveAnswerIndex(str, opts, optIds));
+    }
+    if (found.size > 0) {
+      return Array.from(found).sort((a, b) => a - b);
+    }
+  }
+  return [resolveAnswerIndex(rawAnswer, opts, optIds)];
+}
+
+function parseMcqTopicAndDiff(rawT: string | undefined): {
+  topic?: string;
+  diff?: NormalizedMcq['diff'];
+} {
+  if (!rawT) return {};
+  const parts = rawT.split('::').map((p) => p.trim()).filter(Boolean);
+  if (parts.length === 0) return {};
+  if (parts.length === 1) return { topic: parts[0] };
+  const lastLower = parts[parts.length - 1].toLowerCase();
+  if (lastLower === 'easy' || lastLower === 'medium' || lastLower === 'hard') {
+    const topicPart = parts.slice(0, -1).join(' :: ').trim();
+    return {
+      ...(topicPart ? { topic: topicPart } : {}),
+      diff: lastLower,
+    };
+  }
+  return { topic: parts.join(' :: ') };
 }
 
 function parseBlockArrayFromUnknown(raw: unknown, prefix: string): NormalizedMicroBlock[] {
@@ -662,7 +781,10 @@ export function normalizeMcq(
   sectionPrefix: 's1' | 's2' = 's2'
 ): NormalizedMcq | null {
   if (!raw || typeof raw !== 'object') return null;
-  const obj = raw as Record<string, unknown>;
+  let obj = raw as Record<string, unknown>;
+
+  // Unwrap p, d[], payload, or data MCQ wrapper payloads (including t/sub/label headers)
+  obj = extractWrappedMcqSource(obj);
 
   const rawOpts = Array.isArray(obj.opts)
     ? obj.opts
@@ -671,7 +793,27 @@ export function normalizeMcq(
       : Array.isArray(obj.o)
         ? obj.o
         : [];
-  const opts = rawOpts.map((o) => asString(o));
+  const optIds: string[] = [];
+  const opts: string[] = [];
+  const optWhys: Array<string | undefined> = [];
+  let hasAnyWhy = false;
+  for (let i = 0; i < rawOpts.length; i++) {
+    const entry = rawOpts[i];
+    if (entry && typeof entry === 'object' && !Array.isArray(entry)) {
+      const eo = entry as Record<string, unknown>;
+      const optId = trimOrUndefined(eo.id ?? eo.key) ?? String.fromCharCode(65 + i);
+      const optText = asString(eo.text ?? eo.value ?? eo.body ?? eo.opt ?? eo.label ?? '');
+      const optWhy = trimOrUndefined(eo.why ?? eo.rationale ?? eo.exp ?? eo.explanation ?? eo.feedback);
+      optIds.push(optId);
+      opts.push(optText);
+      optWhys.push(optWhy);
+      if (optWhy) hasAnyWhy = true;
+    } else {
+      optIds.push(String.fromCharCode(65 + i));
+      opts.push(asString(entry));
+      optWhys.push(undefined);
+    }
+  }
   if (opts.length === 0) return null;
 
   // Normalize stimulus blocks
@@ -718,18 +860,28 @@ export function normalizeMcq(
       ? `s1-q-${String(idx + 1).padStart(2, '0')}`
       : `q-${String(idx + 1).padStart(2, '0')}`;
 
-  const rawAnswer = obj.a ?? obj.answer ?? obj.answerIndex ?? obj.correctIndex;
+  const rawAnswer = obj.ans ?? obj.a ?? obj.answer ?? obj.answerIndex ?? obj.correctIndex;
+  const ansIndices = resolveAnswerIndices(rawAnswer, opts, optIds);
+  const rawType = asString(obj.type).toLowerCase();
+  const questionType: 'single' | 'multi' =
+    rawType === 'multi' || rawType === 'multiple' || ansIndices.length > 1
+      ? 'multi'
+      : 'single';
   const hint = trimOrUndefined(obj.hint);
 
   return {
     id: trimOrUndefined(obj.id) ?? fallbackId,
     stim,
     opts,
-    a: resolveAnswerIndex(rawAnswer, opts),
+    a: ansIndices[0] ?? 0,
     expBlocks,
     ...(hint ? { hint } : {}),
     ...(diff ? { diff } : {}),
     ...(trimOrUndefined(obj.topic ?? obj.tag) ? { topic: trimOrUndefined(obj.topic ?? obj.tag) } : {}),
+    questionType,
+    ansIndices,
+    optIds,
+    ...(hasAnyWhy ? { optWhys } : {}),
   };
 }
 
@@ -759,8 +911,12 @@ export function normalizeBlock(
         c: trimOrUndefined(obj.c ?? obj.caption),
       };
     }
+
+    // Handle wrapped MCQs (p, d[], payload, or data) with t/title/sub/label metadata
+    const mcqSource = extractWrappedMcqSource(obj);
+
     const mcqIdx = inlineMcqCounter ? inlineMcqCounter.count++ : idx;
-    const mcq = normalizeMcq(obj, mcqIdx, 's1');
+    const mcq = normalizeMcq(mcqSource, mcqIdx, 's1');
     if (mcq) {
       return {
         id: trimOrUndefined(obj.id) ?? mcq.id,

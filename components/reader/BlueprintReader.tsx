@@ -61,12 +61,15 @@ export function BlueprintReader({
   const [theme, setTheme] = useState<ReaderTheme>('light');
   const [fontSize, setFontSize] = useState<number>(17);
   const [dirOverride, setDirOverride] = useState<'ltr' | 'rtl' | null>(null);
-  const [sectionView, setSectionView] = useState<SectionFilter>('all');
+  const [sectionView, setSectionView] = useState<SectionFilter>('s1');
   const [tocOpen, setTocOpen] = useState(false);
   const [desktopTocOpen, setDesktopTocOpen] = useState(true);
   const [scrollPct, setScrollPct] = useState(0);
-  const [quizViewMode, setQuizViewMode] = useState<'focus' | 'list'>('focus');
+  const [quizViewMode, setQuizViewMode] = useState<'focus' | 'list'>('list');
   const [activeQIdx, setActiveQIdx] = useState(0);
+  const [multiStatus, setMultiStatus] = useState<
+    Record<string, { answered: boolean; correct: boolean }>
+  >({});
 
   useEffect(() => {
     const onScroll = () => {
@@ -116,13 +119,22 @@ export function BlueprintReader({
     let answered = 0;
     let correct = 0;
     for (const q of chapter.questions) {
+      const isMulti = q.questionType === 'multi' || (q.ansIndices && q.ansIndices.length > 1);
+      if (isMulti) {
+        const st = multiStatus[q.id];
+        if (st?.answered) {
+          answered++;
+          if (st.correct) correct++;
+        }
+        continue;
+      }
       if (attempts[q.id] !== undefined) {
         answered++;
         if (attempts[q.id] === q.a) correct++;
       }
     }
     return { total, answered, correct };
-  }, [chapter.questions, attempts]);
+  }, [chapter.questions, attempts, multiStatus]);
 
   const loadPreset = (target: 'canonical' | 'prompt-master') => {
     setPreset(target);
@@ -135,7 +147,8 @@ export function BlueprintReader({
       )
     );
     setDirOverride(null);
-    setSectionView('all');
+    setSectionView('s1');
+    setMultiStatus({});
   };
 
   const handleApplyJson = () => {
@@ -193,7 +206,6 @@ export function BlueprintReader({
           >
             {(
               [
-                { id: 'all', label: 'All' },
                 { id: 's1', label: 'Section 1' },
                 { id: 's2', label: `Section 2 (${chapter.questions.length})` },
               ] as Array<{ id: SectionFilter; label: string }>
@@ -430,15 +442,15 @@ export function BlueprintReader({
       )}
 
       {/* Main Two-Column Reading Layout (2/3 Content + 1/3 Sticky Sidebar) */}
-      <div className="mx-auto grid max-w-[1152px] gap-8 px-[var(--mr-space-page-x)] py-6 lg:grid-cols-[minmax(0,2fr)_minmax(260px,1fr)] lg:gap-10 lg:py-8">
+      <div className="mx-auto grid max-w-[1152px] gap-6 px-0 py-3 sm:gap-8 sm:px-[var(--mr-space-page-x)] sm:py-6 lg:grid-cols-[minmax(0,2fr)_minmax(260px,1fr)] lg:gap-10 lg:py-8">
         <div className="min-w-0">
           {/* Mobile Collapsible "On This Page" Jump Menu */}
-          <div className="mb-5 rounded-xl border border-[var(--mr-border)] bg-[var(--mr-surface)] lg:hidden">
+          <div className="mb-3 rounded-none border-x-0 border-y border-[var(--mr-border)] bg-[var(--mr-bg)] sm:mb-5 sm:rounded-xl sm:border lg:hidden">
             <button
               type="button"
               onClick={() => setTocOpen((v) => !v)}
               aria-expanded={tocOpen}
-              className="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-start text-xs font-semibold text-[var(--mr-fg)]"
+              className="flex w-full items-center justify-between gap-3 px-3 py-2 text-start text-xs font-semibold text-[var(--mr-fg)] sm:px-4 sm:py-2.5"
             >
               <span className="inline-flex items-center gap-2">
                 <List className="h-3.5 w-3.5 text-[var(--mr-accent)]" aria-hidden="true" />
@@ -462,7 +474,7 @@ export function BlueprintReader({
                       <a
                         href={`#${item.id}`}
                         onClick={() => {
-                          if (sectionView === 's2') setSectionView('all');
+                          if (sectionView === 's2') setSectionView('s1');
                           setTocOpen(false);
                         }}
                         className="block py-1 text-[var(--mr-fg)] hover:text-[var(--mr-accent)]"
@@ -472,16 +484,16 @@ export function BlueprintReader({
                     </li>
                   ))}
                   <li className="border-t border-[var(--mr-border)] pt-1.5">
-                    <a
-                      href="#summative-assessment"
+                    <button
+                      type="button"
                       onClick={() => {
-                        if (sectionView === 's1') setSectionView('all');
+                        setSectionView('s2');
                         setTocOpen(false);
                       }}
-                      className="block py-1 font-semibold text-[var(--mr-accent)]"
+                      className="block w-full cursor-pointer py-1 text-start font-semibold text-[var(--mr-accent)]"
                     >
                       Section 2: Assessment ({chapter.questions.length})
-                    </a>
+                    </button>
                   </li>
                 </ul>
               </nav>
@@ -494,7 +506,7 @@ export function BlueprintReader({
             style={{ fontSize: `${fontSize}px` }}
           >
           {/* Chapter Header */}
-          <header className="mb-8 border-b border-[var(--mr-border)] pb-6">
+          <header className="mb-5 border-b border-[var(--mr-border)] px-3 pb-4 sm:mb-8 sm:px-0 sm:pb-6">
             <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-[var(--mr-muted)]">
               <span className="font-semibold text-[var(--mr-accent)]">
                 {chapter.subject || 'MicroBlock Chapter'}
@@ -579,11 +591,11 @@ export function BlueprintReader({
                 aria-labelledby="s2-heading"
                 className={`${
                   sectionView === 'all'
-                    ? 'mt-12 border-t border-[var(--mr-border)] pt-10'
+                    ? 'mt-10 border-t border-[var(--mr-border)] pt-7 sm:mt-12 sm:pt-10'
                     : ''
                 } scroll-mt-28`}
               >
-                <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+                <div className="mb-3 flex flex-wrap items-end justify-between gap-3 px-3 sm:mb-4 sm:px-0">
                   <div>
                     <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--mr-accent)]">
                       Section 2 · Summative Assessment
@@ -602,115 +614,122 @@ export function BlueprintReader({
                 {qCount < MIN_RECOMMENDED_MCQS && (
                   <div
                     role="alert"
-                    className="mb-5 flex items-start gap-2.5 rounded-xl border px-4 py-3 text-xs leading-relaxed"
+                    className="mb-4 rounded-none border-x-0 border-y px-3 py-2.5 text-xs leading-[1.42] sm:mb-5 sm:rounded-xl sm:border sm:px-4 sm:py-3"
                     style={{
                       backgroundColor:
                         theme === 'dark'
-                          ? '#2A1D08'
+                          ? 'rgba(251, 191, 36, 0.08)'
                           : theme === 'sepia'
-                            ? '#F8F0E0'
-                            : '#FFFBEB',
+                            ? 'rgba(180, 83, 9, 0.06)'
+                            : 'rgba(217, 119, 6, 0.06)',
                       borderColor:
                         theme === 'dark'
-                          ? '#78350F'
+                          ? 'rgba(251, 191, 36, 0.3)'
                           : theme === 'sepia'
                             ? '#DFC79C'
                             : '#FDE68A',
                       color: theme === 'dark' ? '#FBBF24' : '#92400E',
                     }}
                   >
-                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>
-                      <strong>Author preview notice:</strong> This chapter currently includes{' '}
-                      {qCount} summative {qCount === 1 ? 'MCQ' : 'MCQs'}. Mega-Read v2 requires a
-                      minimum of {MIN_RECOMMENDED_MCQS} MCQs for publication.
-                    </span>
+                    <AlertTriangle className="me-1.5 inline-block h-4 w-4 align-[-3px]" aria-hidden="true" />
+                    <strong>Author preview notice:</strong> This chapter currently includes{' '}
+                    {qCount} summative {qCount === 1 ? 'MCQ' : 'MCQs'}. Mega-Read v2 requires a
+                    minimum of {MIN_RECOMMENDED_MCQS} MCQs for publication.
                   </div>
                 )}
 
                 {qCount === 0 ? (
-                  <div className="rounded-xl border border-[var(--mr-border)] bg-[var(--mr-surface)] px-5 py-8 text-center text-sm text-[var(--mr-muted)]">
+                  <div className="rounded-none border-x-0 border-y border-[var(--mr-border)] bg-[var(--mr-bg)] px-4 py-7 text-center text-sm text-[var(--mr-muted)] sm:rounded-xl sm:border sm:px-5 sm:py-8">
                     No summative questions found in this payload.
                   </div>
                 ) : (
                   <>
-                    {/* Top Interactive Control Card */}
-                    <div className="mb-5 rounded-xl border border-[var(--mr-border)] bg-[var(--mr-surface)] p-4">
+                    {/* Sticky Question Palette Bar */}
+                    <div className="sticky top-[94px] z-10 mb-3 border-y border-[var(--mr-border)] bg-[var(--mr-bg)]/95 p-2.5 backdrop-blur-md sm:mb-4 sm:rounded-xl sm:border sm:p-3.5 md:top-[98px]">
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                        <div className="flex flex-wrap items-center gap-4 font-mono tabular-nums">
+                        <div className="flex flex-wrap items-center gap-3 font-mono tabular-nums">
                           <span className="font-semibold text-[var(--mr-fg)]">
-                            Answered {scoreStats.answered}/{scoreStats.total}
+                            {scoreStats.answered}/{scoreStats.total} answered
                           </span>
-                          <span className="font-semibold text-[var(--mr-accent-2)]">
-                            Correct {scoreStats.correct}/{scoreStats.answered}
+                          {scoreStats.answered > 0 && (
+                            <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                              {scoreStats.correct} right
+                            </span>
+                          )}
+                          <span className="text-[11px] font-semibold text-[var(--mr-accent)]">
+                            {quizPct}%
                           </span>
                         </div>
-                        <span className="font-mono text-[11px] font-semibold tabular-nums text-[var(--mr-accent)]">
-                          {quizPct}%
-                        </span>
+
+                        <div className="flex items-center gap-1.5">
+                          <div
+                            role="group"
+                            aria-label="Quiz display mode"
+                            className="inline-flex rounded-lg border border-[var(--mr-border)] bg-[var(--mr-bg)] p-0.5"
+                          >
+                            <button
+                              type="button"
+                              onClick={() => setQuizViewMode('list')}
+                              aria-pressed={quizViewMode === 'list'}
+                              className={`inline-flex h-7 cursor-pointer items-center gap-1 rounded-md px-2 text-[11px] font-semibold transition-colors ${
+                                quizViewMode === 'list'
+                                  ? 'bg-[var(--mr-accent)] text-[var(--mr-accent-fg)]'
+                                  : 'text-[var(--mr-muted)] hover:text-[var(--mr-fg)]'
+                              }`}
+                            >
+                              <List className="h-3 w-3" aria-hidden="true" />
+                              List
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setQuizViewMode('focus')}
+                              aria-pressed={quizViewMode === 'focus'}
+                              className={`inline-flex h-7 cursor-pointer items-center gap-1 rounded-md px-2 text-[11px] font-semibold transition-colors ${
+                                quizViewMode === 'focus'
+                                  ? 'bg-[var(--mr-accent)] text-[var(--mr-accent-fg)]'
+                                  : 'text-[var(--mr-muted)] hover:text-[var(--mr-fg)]'
+                              }`}
+                            >
+                              <Layers className="h-3 w-3" aria-hidden="true" />
+                              Focus
+                            </button>
+                          </div>
+
+                          {scoreStats.answered > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                handleResetQuiz();
+                                setMultiStatus({});
+                                setActiveQIdx(0);
+                              }}
+                              aria-label="Reset quiz"
+                              className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-[var(--mr-border)] bg-[var(--mr-bg)] px-2 text-[11px] font-semibold text-[var(--mr-fg)] transition-colors hover:bg-[var(--mr-surface-2)]"
+                            >
+                              <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                              <span className="hidden sm:inline">Reset</span>
+                            </button>
+                          )}
+                        </div>
                       </div>
-                      <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[var(--mr-surface-2)]">
+                      <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-[var(--mr-surface-2)]">
                         <div
                           className="h-full rounded-full bg-[var(--mr-accent)] transition-[width] duration-200"
                           style={{ width: `${quizPct}%` }}
                         />
                       </div>
 
-                      <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--mr-border)] pt-3">
-                        <div
-                          role="group"
-                          aria-label="Quiz display mode"
-                          className="inline-flex rounded-lg border border-[var(--mr-border)] bg-[var(--mr-bg)] p-0.5"
-                        >
-                          <button
-                            type="button"
-                            onClick={() => setQuizViewMode('focus')}
-                            aria-pressed={quizViewMode === 'focus'}
-                            className={`inline-flex min-h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-semibold transition-colors ${
-                              quizViewMode === 'focus'
-                                ? 'bg-[var(--mr-accent)] text-[var(--mr-accent-fg)]'
-                                : 'text-[var(--mr-muted)] hover:text-[var(--mr-fg)]'
-                            }`}
-                          >
-                            <Layers className="h-3.5 w-3.5" aria-hidden="true" />
-                            Focus Mode
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setQuizViewMode('list')}
-                            aria-pressed={quizViewMode === 'list'}
-                            className={`inline-flex min-h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-semibold transition-colors ${
-                              quizViewMode === 'list'
-                                ? 'bg-[var(--mr-accent)] text-[var(--mr-accent-fg)]'
-                                : 'text-[var(--mr-muted)] hover:text-[var(--mr-fg)]'
-                            }`}
-                          >
-                            <List className="h-3.5 w-3.5" aria-hidden="true" />
-                            List Mode
-                          </button>
-                        </div>
-
-                        {scoreStats.answered > 0 && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              handleResetQuiz();
-                              setActiveQIdx(0);
-                            }}
-                            className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-[var(--mr-border)] bg-[var(--mr-bg)] px-3 text-xs font-semibold text-[var(--mr-fg)] transition-colors hover:bg-[var(--mr-surface-2)]"
-                          >
-                            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                            Reset
-                          </button>
-                        )}
-                      </div>
-
-                      {/* Quick-Jump Strip */}
-                      <div className="mt-3 flex flex-wrap gap-1.5" role="navigation" aria-label="Jump to question">
+                      {/* Always-Visible Question Palette */}
+                      <div className="mt-2 flex flex-wrap gap-1.5" role="navigation" aria-label="Jump to question">
                         {chapter.questions.map((q, idx) => {
-                          const chosen = attempts[q.id];
-                          const isAns = chosen !== undefined;
-                          const isRight = isAns && chosen === q.a;
+                          const isMulti =
+                            q.questionType === 'multi' || (q.ansIndices && q.ansIndices.length > 1);
+                          const st = isMulti
+                            ? multiStatus[q.id] ?? { answered: false, correct: false }
+                            : {
+                                answered: attempts[q.id] !== undefined,
+                                correct: attempts[q.id] === q.a,
+                              };
                           const isCurr = quizViewMode === 'focus' && idx === safeQIdx;
                           return (
                             <button
@@ -723,11 +742,11 @@ export function BlueprintReader({
                                 }
                               }}
                               aria-current={isCurr ? 'step' : undefined}
-                              className={`inline-flex h-8 min-w-8 items-center justify-center rounded-lg border px-2 font-mono text-xs font-semibold tabular-nums transition-colors ${
-                                isAns
-                                  ? isRight
-                                    ? 'border-emerald-500/45 bg-emerald-500/12 text-emerald-600 dark:text-emerald-400'
-                                    : 'border-rose-500/45 bg-rose-500/12 text-rose-600 dark:text-rose-400'
+                              className={`inline-flex h-7 min-w-7 cursor-pointer items-center justify-center rounded-md border px-1.5 font-mono text-[11px] font-semibold tabular-nums transition-colors ${
+                                st.answered
+                                  ? st.correct
+                                    ? 'border-emerald-500/45 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                    : 'border-rose-500/45 bg-rose-500/15 text-rose-700 dark:text-rose-300'
                                   : 'border-[var(--mr-border)] bg-[var(--mr-bg)] text-[var(--mr-muted)] hover:text-[var(--mr-fg)]'
                               } ${isCurr ? 'ring-2 ring-[var(--mr-accent)]' : ''}`}
                             >
@@ -747,6 +766,9 @@ export function BlueprintReader({
                           selectedOption={attempts[activeQ.id]}
                           onSelect={(optIdx) => handleSelectOption(activeQ.id, optIdx)}
                           onRetry={() => handleRetryQuestion(activeQ.id)}
+                          onMultiStatusChange={(st) =>
+                            setMultiStatus((prev) => ({ ...prev, [activeQ.id]: st }))
+                          }
                           theme={theme}
                           renderBlocks={(blocks) => (
                             <MicroBlockRendererV2 blocks={blocks} theme={theme} compact />
@@ -757,7 +779,7 @@ export function BlueprintReader({
                             type="button"
                             disabled={safeQIdx === 0}
                             onClick={() => setActiveQIdx((i) => Math.max(0, i - 1))}
-                            className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-[var(--mr-border)] bg-[var(--mr-surface)] px-3 text-xs font-semibold text-[var(--mr-fg)] disabled:opacity-40"
+                            className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg border border-[var(--mr-border)] bg-[var(--mr-surface)] px-3 text-xs font-semibold text-[var(--mr-fg)] disabled:opacity-40"
                           >
                             <ChevronLeft className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
                             Previous
@@ -769,7 +791,7 @@ export function BlueprintReader({
                             type="button"
                             disabled={safeQIdx >= qCount - 1}
                             onClick={() => setActiveQIdx((i) => Math.min(qCount - 1, i + 1))}
-                            className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-[var(--mr-border)] bg-[var(--mr-surface)] px-3 text-xs font-semibold text-[var(--mr-fg)] disabled:opacity-40"
+                            className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg border border-[var(--mr-border)] bg-[var(--mr-surface)] px-3 text-xs font-semibold text-[var(--mr-fg)] disabled:opacity-40"
                           >
                             Next
                             <ChevronRight className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
@@ -777,7 +799,7 @@ export function BlueprintReader({
                         </div>
                       </div>
                     ) : (
-                      <div className="space-y-4">
+                      <div className="space-y-2.5 sm:space-y-3">
                         {chapter.questions.map((q, qIdx) => (
                           <McqCard
                             key={q.id}
@@ -786,6 +808,9 @@ export function BlueprintReader({
                             selectedOption={attempts[q.id]}
                             onSelect={(optIdx) => handleSelectOption(q.id, optIdx)}
                             onRetry={() => handleRetryQuestion(q.id)}
+                            onMultiStatusChange={(st) =>
+                              setMultiStatus((prev) => ({ ...prev, [q.id]: st }))
+                            }
                             theme={theme}
                             renderBlocks={(blocks) => (
                               <MicroBlockRendererV2 blocks={blocks} theme={theme} compact />
@@ -837,7 +862,7 @@ export function BlueprintReader({
                         <a
                           href={`#${item.id}`}
                           onClick={() => {
-                            if (sectionView === 's2') setSectionView('all');
+                            if (sectionView === 's2') setSectionView('s1');
                           }}
                           className="block rounded-md px-1.5 py-1 text-[var(--mr-muted)] transition-colors hover:bg-[var(--mr-surface-2)]/60 hover:text-[var(--mr-fg)]"
                         >
@@ -846,15 +871,13 @@ export function BlueprintReader({
                       </li>
                     ))}
                     <li className="border-t border-[var(--mr-border)] pt-1.5">
-                      <a
-                        href="#summative-assessment"
-                        onClick={() => {
-                          if (sectionView === 's1') setSectionView('all');
-                        }}
-                        className="block rounded-md px-1.5 py-1 font-semibold text-[var(--mr-accent)] hover:underline"
+                      <button
+                        type="button"
+                        onClick={() => setSectionView('s2')}
+                        className="block w-full cursor-pointer rounded-md px-1.5 py-1 text-start font-semibold text-[var(--mr-accent)] hover:underline"
                       >
                         Assessment (<span className="font-mono tabular-nums">{scoreStats.correct}/{scoreStats.total}</span>)
-                      </a>
+                      </button>
                     </li>
                   </ul>
                 </nav>

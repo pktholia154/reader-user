@@ -1,8 +1,8 @@
 import type { MetadataRoute } from 'next';
-
-const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://megaread.app').replace(/\/+$/, '');
+import { getSiteUrl } from '@/lib/seo/siteUrl';
 
 export default function robots(): MetadataRoute.Robots {
+  const siteUrl = getSiteUrl();
   const privateDisallow = [
     '/api/',
     '/_data/',
@@ -43,5 +43,6 @@ export default function robots(): MetadataRoute.Robots {
       },
     ],
     sitemap: `${siteUrl}/sitemap.xml`,
+    host: siteUrl,
   };
 }

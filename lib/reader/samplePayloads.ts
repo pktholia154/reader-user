@@ -227,16 +227,17 @@ export const CANONICAL_V2_SAMPLE = {
     curve(t=>Math.sin(t)+Math.sin(t+rad), tokens.accent, 2.6, false);
   }
   window.addEventListener('message', e => {
-    if(e.data && e.data.type === 'mr:theme' && e.data.tokens){
-      tokens = e.data.tokens;
-      const r = document.documentElement.style;
-      r.setProperty('--bg', tokens.bg);
-      r.setProperty('--surface', tokens.surface);
-      r.setProperty('--fg', tokens.fg);
-      r.setProperty('--muted', tokens.muted);
-      r.setProperty('--border', tokens.border);
-      r.setProperty('--accent', tokens.accent);
-      r.setProperty('--accent2', tokens.accent2);
+    if (!e.data || e.data.type !== 'mr:theme') return;
+    const { theme, tokens: nextTokens } = e.data;
+    const root = document.documentElement;
+    root.style.colorScheme = theme === 'dark' ? 'dark' : 'light';
+    Object.entries(nextTokens || {}).forEach(([k, v]) => {
+      if (k.startsWith('--') && typeof v === 'string') root.style.setProperty(k, v);
+    });
+    window.__MR_THEME__ = { theme, tokens: nextTokens };
+    window.dispatchEvent(new CustomEvent('mr-theme-change', { detail: { theme, tokens: nextTokens } }));
+    if (nextTokens) {
+      tokens = nextTokens;
       draw();
     }
   });

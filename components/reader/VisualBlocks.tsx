@@ -9,7 +9,8 @@ import type {
   NormalizedPlotSpec,
 } from '@/lib/reader/normalizeChapter';
 import {
-  READER_THEME_TOKENS,
+  buildIframeThemeTokens,
+  injectHtml5ThemeBridge,
   sanitizeAndThemeSvg,
   type ReaderTheme,
 } from '@/lib/reader/themeAndSvg';
@@ -45,7 +46,7 @@ export function SvgVisualBlock({
 
   return (
     <div
-      className="flex justify-center overflow-x-auto rounded-xl border border-[var(--mr-border)] bg-[var(--mr-surface)] p-4 [&_svg]:h-auto [&_svg]:max-w-full"
+      className="flex justify-center overflow-x-auto rounded-none border-x-0 border-y border-[var(--mr-border)] bg-[var(--mr-bg)] p-2.5 sm:rounded-xl sm:border sm:p-4 [&_svg]:h-auto [&_svg]:max-w-full"
       role="img"
       aria-label={title || 'Diagram'}
       dangerouslySetInnerHTML={{ __html: cleanSvg }}
@@ -141,7 +142,7 @@ export function ChartVisualBlock({
     }, []);
 
     return (
-      <div className="rounded-xl border border-[var(--mr-border)] bg-[var(--mr-surface)] p-4">
+      <div className="rounded-none border-x-0 border-y border-[var(--mr-border)] bg-[var(--mr-bg)] p-2.5 sm:rounded-xl sm:border sm:p-4">
         <div className="grid items-center gap-4 sm:grid-cols-[1fr_200px]">
           <svg
             viewBox="0 0 340 296"
@@ -207,7 +208,7 @@ export function ChartVisualBlock({
     };
 
     return (
-      <div className="rounded-xl border border-[var(--mr-border)] bg-[var(--mr-surface)] p-4">
+      <div className="rounded-none border-x-0 border-y border-[var(--mr-border)] bg-[var(--mr-bg)] p-2.5 sm:rounded-xl sm:border sm:p-4">
         <svg viewBox={`0 0 ${w} ${h}`} className="h-auto w-full" role="img" aria-label={title || 'Radar chart'}>
           {[0.25, 0.5, 0.75, 1].map((lvl) => (
             <polygon
@@ -276,7 +277,7 @@ export function ChartVisualBlock({
       : `Range ${formatNum(rawMin)} – ${formatNum(rawMax)}${unit ? ` ${unit}` : ''}${range ? '' : ''}`;
 
   return (
-    <div className="rounded-xl border border-[var(--mr-border)] bg-[var(--mr-surface)] p-4">
+    <div className="rounded-none border-x-0 border-y border-[var(--mr-border)] bg-[var(--mr-bg)] p-2.5 sm:rounded-xl sm:border sm:p-4">
       <div className="overflow-x-auto">
         <svg
           viewBox={`0 0 ${w} ${h}`}
@@ -562,7 +563,7 @@ export function PlotVisualBlock({
   const activePt = scrubIdx !== null ? primaryPts[scrubIdx] : null;
 
   return (
-    <div className="rounded-xl border border-[var(--mr-border)] bg-[var(--mr-surface)] p-4">
+    <div className="rounded-none border-x-0 border-y border-[var(--mr-border)] bg-[var(--mr-bg)] p-2.5 sm:rounded-xl sm:border sm:p-4">
       <div className="overflow-x-auto">
         <svg
           viewBox={`0 0 ${w} ${h}`}
@@ -805,13 +806,13 @@ export function GeoVisualBlock({
     const mapY = (lat: number) => h - pad - ((lat - minLat) / (maxLat - minLat || 1)) * (h - pad * 2);
 
     return (
-      <div className="rounded-xl border border-[var(--mr-border)] bg-[var(--mr-surface)] p-4">
-        <div className="mb-2 flex items-center gap-1.5 text-xs font-medium text-[var(--mr-muted)]">
-          <Globe className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>{spec.scope ? `Geographic Map · ${spec.scope}` : 'Geographic Map'}</span>
+      <div className="rounded-none border-x-0 border-y border-[var(--mr-border)] bg-[var(--mr-bg)] p-2.5 sm:rounded-xl sm:border sm:p-4">
+        <div className="mb-2 text-xs font-medium text-[var(--mr-muted)]">
+          <Globe className="me-1.5 inline-block h-3.5 w-3.5 align-[-2px]" aria-hidden="true" />
+          {spec.scope ? `Geographic Map · ${spec.scope}` : 'Geographic Map'}
         </div>
         <div className="overflow-x-auto">
-          <svg viewBox={`0 0 ${w} ${h}`} className="h-auto w-full min-w-[320px] rounded-lg bg-[var(--mr-surface-2)]/50" role="img" aria-label={title || 'Geographic map'}>
+          <svg viewBox={`0 0 ${w} ${h}`} className="h-auto w-full min-w-[320px] rounded-lg bg-[var(--mr-bg)]" role="img" aria-label={title || 'Geographic map'}>
             {/* Subtle graticule grid */}
             {[0.2, 0.4, 0.6, 0.8].map((f) => (
               <g key={f}>
@@ -922,10 +923,10 @@ export function GeoVisualBlock({
   const sy = (y: number) => h / 2 - (y - midY) * scale;
 
   return (
-    <div className="rounded-xl border border-[var(--mr-border)] bg-[var(--mr-surface)] p-4">
-      <div className="mb-2 flex items-center gap-1.5 text-xs font-medium text-[var(--mr-muted)]">
-        <Compass className="h-3.5 w-3.5" aria-hidden="true" />
-        <span>Euclidean Construction</span>
+    <div className="rounded-none border-x-0 border-y border-[var(--mr-border)] bg-[var(--mr-bg)] p-2.5 sm:rounded-xl sm:border sm:p-4">
+      <div className="mb-2 text-xs font-medium text-[var(--mr-muted)]">
+        <Compass className="me-1.5 inline-block h-3.5 w-3.5 align-[-2px]" aria-hidden="true" />
+        Euclidean Construction
       </div>
       <div className="overflow-x-auto">
         <svg viewBox={`0 0 ${w} ${h}`} className="mx-auto h-auto w-full max-w-[520px]" role="img" aria-label={title || 'Euclidean geometry diagram'}>
@@ -1058,20 +1059,20 @@ export function NotationVisualBlock({
   );
 
   return (
-    <div className="overflow-hidden rounded-xl border border-[var(--mr-border)] bg-[var(--mr-surface)]">
-      <div className="flex items-center justify-between border-b border-[var(--mr-border)] bg-[var(--mr-surface-2)]/60 px-4 py-2 text-xs">
-        <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--mr-fg)]">
-          <Icon className="h-3.5 w-3.5 text-[var(--mr-accent)]" aria-hidden="true" />
+    <div className="overflow-hidden rounded-none border-x-0 border-y border-[var(--mr-border)] bg-[var(--mr-bg)] sm:rounded-xl sm:border">
+      <div className="flex items-center justify-between border-b border-[var(--mr-border)] bg-[var(--mr-bg)] px-3 py-2 text-xs sm:px-4">
+        <span className="font-semibold text-[var(--mr-fg)]">
+          <Icon className="me-1.5 inline-block h-3.5 w-3.5 align-[-2px] text-[var(--mr-accent)]" aria-hidden="true" />
           {title || meta.label}
         </span>
-        <span className="inline-flex items-center gap-1 font-mono text-[11px] uppercase text-[var(--mr-muted)]">
+        <span className="inline-flex shrink-0 items-center gap-1 font-mono text-[11px] uppercase text-[var(--mr-muted)]">
           <Code2 className="h-3 w-3" aria-hidden="true" />
           {kind}
         </span>
       </div>
 
       {kind === 'mermaid' && mermaidGraph && mermaidGraph.edges.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 border-b border-[var(--mr-border)] px-4 py-3 text-xs">
+        <div className="flex flex-wrap items-center gap-2 border-b border-[var(--mr-border)] px-3 py-2.5 text-xs sm:px-4 sm:py-3">
           {mermaidGraph.edges.map(([from, to, edgeLbl], idx) => (
             <div key={idx} className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--mr-border)] bg-[var(--mr-bg)] px-2.5 py-1.5">
               <span className="font-semibold text-[var(--mr-fg)]">{from}</span>
@@ -1084,7 +1085,7 @@ export function NotationVisualBlock({
         </div>
       )}
 
-      <pre className="overflow-x-auto px-4 py-3.5 font-mono text-xs leading-relaxed text-[var(--mr-fg)] sm:text-[13px]">
+      <pre className="overflow-x-auto px-3 py-2.5 font-mono text-xs leading-[1.46] text-[var(--mr-fg)] sm:px-4 sm:py-3.5 sm:text-[13px] sm:leading-[1.56]">
         <code>{source}</code>
       </pre>
     </div>
@@ -1104,6 +1105,7 @@ export function Html5WidgetBlock({
   height?: number;
 }) {
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  const srcDoc = useMemo(() => injectHtml5ThemeBridge(html), [html]);
 
   const postTheme = () => {
     const win = iframeRef.current?.contentWindow;
@@ -1112,7 +1114,7 @@ export function Html5WidgetBlock({
       {
         type: 'mr:theme',
         theme,
-        tokens: READER_THEME_TOKENS[theme],
+        tokens: buildIframeThemeTokens(theme),
       },
       '*'
     );
@@ -1120,15 +1122,31 @@ export function Html5WidgetBlock({
 
   useEffect(() => {
     postTheme();
+    const onThemeChange = (e: Event) => {
+      const detail = (e as CustomEvent<{ theme?: ReaderTheme; tokens?: Record<string, string> }>).detail;
+      const nextTheme = detail?.theme || theme;
+      const win = iframeRef.current?.contentWindow;
+      if (!win) return;
+      win.postMessage(
+        {
+          type: 'mr:theme',
+          theme: nextTheme,
+          tokens: buildIframeThemeTokens(nextTheme),
+        },
+        '*'
+      );
+    };
+    window.addEventListener('mr:themechange', onThemeChange);
+    return () => window.removeEventListener('mr:themechange', onThemeChange);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [theme]);
 
   return (
-    <div className="overflow-hidden rounded-xl border border-[var(--mr-border)] bg-[var(--mr-surface)]">
-      <div className="flex items-start justify-between gap-2 border-b border-[var(--mr-border)] bg-[var(--mr-surface-2)]/60 px-4 py-2 text-xs">
-        <span className="inline-flex items-start gap-2 font-semibold text-[var(--mr-fg)]">
-          <Sparkles className="mt-[1px] h-3.5 w-3.5 shrink-0 text-[var(--mr-accent)]" aria-hidden="true" />
-          <span>{title || 'Interactive Simulation'}</span>
+    <div className="overflow-hidden rounded-none border-x-0 border-y border-[var(--mr-border)] bg-[var(--mr-bg)] sm:rounded-xl sm:border">
+      <div className="flex items-start justify-between gap-2 border-b border-[var(--mr-border)] bg-[var(--mr-bg)] px-3 py-2 text-xs sm:px-4">
+        <span className="font-semibold text-[var(--mr-fg)]">
+          <Sparkles className="me-1.5 inline-block h-3.5 w-3.5 align-[-2px] text-[var(--mr-accent)]" aria-hidden="true" />
+          {title || 'Interactive Simulation'}
         </span>
         <span className="shrink-0 text-[11px] text-[var(--mr-muted)]">Interactive HTML5</span>
       </div>
@@ -1137,10 +1155,10 @@ export function Html5WidgetBlock({
         title={title || 'Interactive Simulation'}
         sandbox="allow-scripts"
         loading="lazy"
-        srcDoc={html}
+        srcDoc={srcDoc}
         onLoad={postTheme}
-        style={{ height: `${Math.max(240, height)}px` }}
-        className="w-full border-0 bg-[var(--mr-bg)]"
+        style={{ height: `${Math.max(240, height)}px`, background: 'transparent' }}
+        className="w-full border-0 bg-transparent"
       />
     </div>
   );
